@@ -1338,7 +1338,14 @@ body {
         rgba(7, 13, 28, 0.35) 56%, rgba(7, 13, 28, 0) 70%),
       linear-gradient(180deg, rgba(7, 13, 28, 0.7) 0%, rgba(7, 13, 28, 0) 30%);
   }
-  .hero-night__bar,
+  .hero-night__bar {
+    position: absolute;
+    top: 26px;
+    left: max(6vw, calc(50% - 660px));
+    right: max(4vw, calc(50% - 700px));
+    width: auto;
+    margin: 0;
+  }
   .hero-night__copy,
   .hero-night__cta {
     width: min(520px, 44vw);
