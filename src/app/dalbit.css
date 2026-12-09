@@ -1390,3 +1390,38 @@ body {
   }
 }
 
+/* 넓은 화면에서 본문을 조금 넓혀 카드가 여러 열로 펼쳐지게 */
+@media (min-width: 900px) {
+  .home-main {
+    max-width: 760px;
+    padding-inline: 0;
+  }
+  .home-entries {
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: -46px;
+  }
+  .entry__body span {
+    white-space: normal;
+  }
+  .menu-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .zodiac-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .items-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .app--wide {
+    max-width: 720px;
+  }
+  .zodiac-list {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .zodiac-row__rank {
+    display: none;
+  }
+  .sec-head h2 {
+    font-size: 24px;
+  }
+}
