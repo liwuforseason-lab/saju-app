@@ -1253,6 +1253,9 @@ body {
 }
 
 @media (min-width: 720px) {
+  .tabbar {
+    display: none;
+  }
   .hero-night {
     padding-inline: 0;
   }
@@ -1291,15 +1294,30 @@ body {
     padding-top: 34px;
     padding-bottom: 34px;
   }
+  .hero-night {
+    background:
+      radial-gradient(90% 80% at 78% 45%, #1a2748 0%, rgba(11, 18, 38, 0) 62%),
+      linear-gradient(120deg, #070d1c 0%, #0b1226 45%, #101a33 100%);
+  }
+  .hero-night__bg {
+    left: auto;
+    right: max(5vw, calc(50% - 660px));
+    top: 5%;
+    bottom: 5%;
+    width: min(38vw, 430px);
+    border-radius: 26px;
+    overflow: hidden;
+    border: 1px solid rgba(231, 206, 148, 0.18);
+    box-shadow: 0 50px 90px -50px rgba(0, 0, 0, 0.95);
+  }
   .hero-night__bg img {
-    object-position: 72% 44%;
+    object-position: 50% 54%;
   }
   .hero-night__veil {
     background:
-      linear-gradient(90deg, rgba(7, 13, 28, 0.96) 0%, rgba(7, 13, 28, 0.82) 30%,
-        rgba(7, 13, 28, 0.24) 58%, rgba(7, 13, 28, 0.45) 100%),
-      linear-gradient(180deg, rgba(7, 13, 28, 0.75) 0%, rgba(7, 13, 28, 0) 32%),
-      linear-gradient(0deg, rgba(7, 13, 28, 0.85) 0%, rgba(7, 13, 28, 0) 28%);
+      linear-gradient(90deg, rgba(7, 13, 28, 0.98) 0%, rgba(7, 13, 28, 0.9) 32%,
+        rgba(7, 13, 28, 0.35) 56%, rgba(7, 13, 28, 0) 70%),
+      linear-gradient(180deg, rgba(7, 13, 28, 0.7) 0%, rgba(7, 13, 28, 0) 30%);
   }
   .hero-night__bar,
   .hero-night__copy,
