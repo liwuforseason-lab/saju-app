@@ -1338,6 +1338,9 @@ body {
         rgba(7, 13, 28, 0.35) 56%, rgba(7, 13, 28, 0) 70%),
       linear-gradient(180deg, rgba(7, 13, 28, 0.7) 0%, rgba(7, 13, 28, 0) 30%);
   }
+  .hero-night__bar .auth-chip {
+    display: none;
+  }
   .hero-night__bar {
     position: absolute;
     top: 26px;
