@@ -40,6 +40,14 @@ body {
 
 .app--wide {
   max-width: 560px;
+  padding-bottom: calc(112px + env(safe-area-inset-bottom));
+}
+
+/* 예전 아이 테마의 빨간 버튼을 먹빛으로 통일 */
+.app--with-tabs .btn--primary {
+  background: linear-gradient(140deg, #1a2036 0%, #2c3454 55%, #39406a 100%);
+  color: #fbf3e2;
+  box-shadow: 0 18px 34px -22px rgba(11, 18, 38, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .sec-head {
@@ -760,9 +768,19 @@ body {
 
 .toc {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
-  margin: 6px 0 4px;
+  margin: 6px -18px 4px;
+  padding: 2px 18px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.toc::-webkit-scrollbar {
+  display: none;
+}
+.toc a {
+  flex: none;
+  white-space: nowrap;
 }
 .toc a {
   display: inline-flex;
@@ -965,7 +983,8 @@ body {
   letter-spacing: -0.01em;
 }
 .zodiac-hero__top h1 span {
-  margin-left: 6px;
+  display: inline-block;
+  margin-left: 8px;
   font-size: 13px;
   color: rgba(231, 206, 148, 0.85);
 }

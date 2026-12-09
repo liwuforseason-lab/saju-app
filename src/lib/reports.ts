@@ -526,7 +526,7 @@ export function buildNewYearReport(
     ],
     previewParagraphs: [
       `${target?.text ?? ""}`,
-      `${yearLabel}년은 ${target?.sipsin}의 해 — ${SIPSIN_THEME[target?.sipsin ?? "상관"]}. 전체 12개월 흐름과 재물·일·사랑 항목은 1코인으로 열려요.`,
+      `${yearLabel}년은 ${target?.sipsin}의 해 — ${SIPSIN_THEME[target?.sipsin ?? "상관"]}. 전체 12개월 흐름과 재물·일·사랑 항목도 아래에서 바로 볼 수 있어요.`,
     ],
     lockedTitles: sections.map((section) => section.heading),
     sections,
@@ -664,7 +664,7 @@ export function buildLoveReport(
     ],
     previewParagraphs: [
       result.ilgan.love,
-      `지금 사랑운은 ${result.fortune.love.score}점(${result.fortune.love.band.label}). 이상형·결혼운·재회운·인연의 시기는 2코인으로 열려요.`,
+      `지금 사랑운은 ${result.fortune.love.score}점(${result.fortune.love.band.label}). 이상형·결혼운·재회운·인연의 시기도 아래에서 이어서 볼 수 있어요.`,
     ],
     lockedTitles: sections.map((section) => section.heading),
     sections,
@@ -897,7 +897,7 @@ export function buildDaewoonReport(
     ],
     previewParagraphs: [
       `대운은 만 ${startAge}세 즈음 ${periods[0].gan}${periods[0].zhi}(${periods[0].sipsin})로 시작해요. 지금은 ${currentPeriod.ageFrom}~${currentPeriod.ageTo}세 ${currentPeriod.gan}${currentPeriod.zhi} 대운이에요.`,
-      "10년 단위 8개 흐름과 각 시기의 과제는 1코인으로 열려요.",
+      "10년 단위 8개 흐름과 각 시기의 과제를 아래에서 확인해 보세요.",
     ],
     lockedTitles: sections.map((section) => section.heading),
     sections,
@@ -1010,7 +1010,7 @@ export function buildYeonwoonReport(
     ],
     previewParagraphs: [
       `${current?.text ?? ""}`,
-      `남은 달의 재물·일·사랑·건강과 2027년 미리보기는 1코인으로 열려요.`,
+      `남은 달의 재물·일·사랑·건강과 2027년 미리보기도 함께 담았어요.`,
     ],
     lockedTitles: sections.map((section) => section.heading),
     sections,

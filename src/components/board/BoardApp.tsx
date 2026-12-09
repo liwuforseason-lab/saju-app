@@ -240,7 +240,7 @@ function BoardScreen() {
 
   const ranked = useMemo(() => sortByScore(people), [people]);
 
-  /** 1위와의 심화 케미 리포트로 넘길 쿼리 (유료 1코인) */
+  /** 1위와의 심화 케미 리포트로 넘길 쿼리 (무료) */
   const deepReportHref = useMemo(() => {
     if (!owner || ranked.length === 0) return null;
     const top = ranked[0];
@@ -815,7 +815,7 @@ function BoardScreen() {
             {deepReportHref ? (
               <section className="kid-section" style={{ marginTop: 18 }}>
                 <div className="kid-section__head">
-                  <h2>심화 케미 리포트 · 1코인</h2>
+                  <h2>심화 케미 리포트 · 무료</h2>
                   <p>1위 {ranked[0].nickname} 님과의 관계를 6장으로 풀어 드려요</p>
                 </div>
                 <Link className="kid-wide-link" href={deepReportHref} prefetch={false}>

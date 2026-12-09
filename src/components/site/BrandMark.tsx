@@ -10,8 +10,10 @@ export default function BrandMark({ className, title }: Props) {
     <svg
       className={className}
       viewBox="0 0 48 48"
-      role="img"
-      aria-label={title ?? "달서당"}
+      role={title ? "img" : undefined}
+      aria-label={title}
+      aria-hidden={title ? undefined : true}
+      focusable="false"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >

@@ -153,7 +153,7 @@ export default async function ZodiacDetailPage({ params }: Params) {
         </section>
 
         <section className="prose-card">
-          <h2>{animal.fullName}은 어떤 사람인가요</h2>
+          <h2>{animal.fullName}, 어떤 사람인가요?</h2>
           <p>{animal.traits}</p>
           <p>
             강점은 {animal.strengths.join(", ")}이에요. 다만 {animal.caution} 이 점만
