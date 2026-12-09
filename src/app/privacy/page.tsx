@@ -24,7 +24,7 @@ export default function PrivacyPage() {
           <p className="legal__meta">시행일: 2026년 12월 9일</p>
 
           <p>
-            {BUSINESS_INFO.name}(이하 “운영자”)은 “{BRAND.name}”(이하 “서비스”)를 운영하며
+            {BUSINESS_INFO.name}(이하 “운영자”)은 “{BRAND.name}”(이하 “서비스”)을 운영하며
             이용자의 개인정보를 소중히 다룹니다. 본 방침은 어떤 정보를 어떤 목적으로
             처리하고, 얼마나 보관하며, 이용자가 어떤 권리를 갖는지 안내합니다.
           </p>
