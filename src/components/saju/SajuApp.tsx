@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import AuthChip from "@/components/auth/AuthChip";
-import CoinBadge from "@/components/kid/CoinBadge";
+import BrandMark from "@/components/site/BrandMark";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 import FormScreen from "@/components/saju/FormScreen";
 import IntroScreen from "@/components/saju/IntroScreen";
@@ -123,14 +123,11 @@ function SajuFlow() {
             id="brandBtn"
             onClick={() => setStep("intro")}
           >
-            <span className="brand__mark" aria-hidden="true">
-              ✦
-            </span>
-            <span className="brand__text">운세 한 스푼</span>
+            <BrandMark className="brand__mark" />
+            <span className="brand__text">달서당</span>
           </button>
           <div className="topbar__right">
             <span className="topbar__date">{dateLabel}</span>
-            <CoinBadge />
             <AuthChip />
           </div>
         </header>

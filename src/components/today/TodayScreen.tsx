@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import AuthChip from "@/components/auth/AuthChip";
+import AdSlot from "@/components/ads/AdSlot";
 import BirthFields, { EMPTY_BIRTH, type BirthValue } from "@/components/board/BirthFields";
 import BottomTabs from "@/components/kid/BottomTabs";
-import CoinBadge from "@/components/kid/CoinBadge";
-import KidFooter from "@/components/kid/KidFooter";
-import { PRODUCTS, dayKey, productPriceKrw } from "@/lib/coins";
+import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/site/SiteHeader";
+import { PRODUCTS, dayKey, reportPath } from "@/lib/products";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 
 const BAND_TIP: Record<string, string[]> = {
@@ -84,23 +84,11 @@ export default function TodayScreen() {
 
   return (
     <>
-      <main className="app app--kid">
-        <header className="kid-topbar">
-          <Link className="kid-back" href="/" prefetch={false} aria-label="홈으로">
-            ←
-          </Link>
-          <Link className="kid-brand kid-brand--small" href="/" prefetch={false}>
-            <span className="kid-brand__mark" aria-hidden="true">✦</span>
-            <b>오늘의 운세</b>
-          </Link>
-          <div className="kid-topbar__right">
-            <CoinBadge />
-            <AuthChip />
-          </div>
-        </header>
+      <main className="app app--wide">
+        <SiteHeader back title="오늘의 운세" />
 
-        <section className="today-hero">
-          <p className="today-hero__kicker">
+        <section className="page-hero">
+          <p className="page-hero__kicker">
             {new Intl.DateTimeFormat("ko-KR", {
               month: "long",
               day: "numeric",
@@ -108,9 +96,7 @@ export default function TodayScreen() {
             }).format(new Date())}
           </p>
           <h1>
-            오늘 하루,
-            <br />
-            <em>기운이 어디로 흐를까요?</em>
+            오늘 하루, <em>기운이 어디로 흐를까요?</em>
           </h1>
           <p>생년월일을 넣으면 일진과의 관계로 오늘의 흐름을 짚어 드려요. 무료예요.</p>
         </section>
@@ -131,7 +117,11 @@ export default function TodayScreen() {
                 onChange={(event) => setName(event.target.value)}
               />
             </div>
-            <BirthFields value={birth} onChange={(patch) => setBirth((prev) => ({ ...prev, ...patch }))} idPrefix="today" />
+            <BirthFields
+              value={birth}
+              onChange={(patch) => setBirth((prev) => ({ ...prev, ...patch }))}
+              idPrefix="today"
+            />
             {error ? (
               <p className="form__error" role="alert">
                 {error}
@@ -143,7 +133,7 @@ export default function TodayScreen() {
               onClick={() => void draw()}
               disabled={busy || !engine}
             >
-              {busy ? "계산 중…" : "오늘의 운세 뽑기 (FREE)"}
+              {busy ? "계산 중…" : "오늘의 운세 보기 (무료)"}
               <span className="btn__arrow">→</span>
             </button>
           </section>
@@ -180,7 +170,7 @@ export default function TodayScreen() {
 
             <section className="card">
               <div className="card__head">
-                <h3>오늘의 한마디</h3>
+                <h2>오늘의 한마디</h2>
                 <span className="card__sub">{result.input.name || "나"}에게</span>
               </div>
               <p className="today-tip">💡 {tip}</p>
@@ -202,32 +192,42 @@ export default function TodayScreen() {
               </div>
             </section>
 
-            <section className="kid-section">
-              <div className="kid-section__head">
-                <h2>오늘 기운이 좋다면</h2>
-                <p>이 흐름을 살릴 수 있는 리포트</p>
+            <AdSlot variant="top" />
+
+            <section className="home-menu">
+              <div className="sec-head">
+                <p className="sec-head__kicker">오늘 기운이 좋다면</p>
+                <h2>이어서 볼 만한 풀이</h2>
               </div>
-              <div className="mini-products">
-                {PRODUCTS.filter((item) => ["saju", "yeonwoon", "daewoon"].includes(item.type)).map(
-                  (item) => (
-                    <Link
-                      className="mini-product"
-                      href={item.type === "saju" ? "/saju" : `/report/${item.type}`}
-                      key={item.type}
-                      prefetch={false}
-                    >
-                      <span aria-hidden="true">{item.emoji}</span>
-                      <b>{item.title}</b>
-                      <small>🪙 {item.coins}</small>
-                    </Link>
-                  ),
-                )}
+              <div className="menu-grid">
+                {PRODUCTS.filter((item) =>
+                  ["saju", "yeonwoon", "dawoon", "zodiac"].includes(item.type),
+                ).map((item) => (
+                  <Link
+                    className={`menu-card menu-card--${item.accent}`}
+                    href={reportPath(item.type)}
+                    key={item.type}
+                    prefetch={false}
+                  >
+                    <span className="menu-card__hanja" aria-hidden="true">
+                      {item.hanja}
+                    </span>
+                    <span className="menu-card__emoji" aria-hidden="true">
+                      {item.emoji}
+                    </span>
+                    <b>{item.title}</b>
+                    <small>{item.tagline}</small>
+                    <span className="menu-card__free">무료</span>
+                  </Link>
+                ))}
               </div>
             </section>
+
+            <AdSlot variant="bottom" />
           </>
         )}
 
-        <KidFooter />
+        <SiteFooter />
       </main>
       <BottomTabs />
     </>

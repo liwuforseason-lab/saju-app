@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import SiteFooter from "@/components/SiteFooter";
+import BrandMark from "@/components/site/BrandMark";
 import BottomTabs from "@/components/kid/BottomTabs";
-import CoinBadge from "@/components/kid/CoinBadge";
-import { PRODUCTS, productOf, won } from "@/lib/coins";
+import { productOf, reportPath } from "@/lib/products";
 import {
   RELATION_LABEL,
   type SajuProfileRow,
@@ -54,10 +54,8 @@ export default async function MyPage() {
         <main className="page-shell">
           <header className="topbar">
             <Link className="brand" href="/">
-              <span className="brand__mark" aria-hidden="true">
-                ✦
-              </span>
-              <span className="brand__text">운세 한 스푼</span>
+              <BrandMark className="brand__mark" />
+              <span className="brand__text">달서당</span>
             </Link>
             <Link className="auth-chip" href="/">
               사주 보기
@@ -95,7 +93,7 @@ export default async function MyPage() {
   if (!user) redirect("/login?next=/my");
 
   const supabase = await getSupabaseServerClient();
-  const [{ data: profiles }, { data: readings }, { data: boards }, { data: wallet }, { data: unlocked }] =
+  const [{ data: profiles }, { data: readings }, { data: boards }] =
     await Promise.all([
       supabase!
         .from("saju_profiles")
@@ -111,25 +109,7 @@ export default async function MyPage() {
         .select("*")
         .order("created_at", { ascending: false })
         .limit(10),
-      supabase!
-        .from("coin_wallets")
-        .select("balance")
-        .eq("user_id", user.id)
-        .maybeSingle(),
-      supabase!
-        .from("unlocked_reports")
-        .select("report_type, target_key, coins_spent, created_at")
-        .order("created_at", { ascending: false })
-        .limit(50),
     ]);
-
-  const balance = (wallet as { balance?: number } | null)?.balance ?? 0;
-  const unlockedRows = (unlocked ?? []) as {
-    report_type: string;
-    target_key: string;
-    coins_spent: number;
-    created_at: string;
-  }[];
 
   const profileRows = (profiles ?? []) as SajuProfileRow[];
   const readingRows = (readings ?? []) as SajuReadingRow[];
@@ -146,13 +126,10 @@ export default async function MyPage() {
       <main className="page-shell">
         <header className="topbar">
           <Link className="brand" href="/">
-            <span className="brand__mark" aria-hidden="true">
-              ✦
-            </span>
-            <span className="brand__text">운세 한 스푼</span>
+            <BrandMark className="brand__mark" />
+            <span className="brand__text">달서당</span>
           </Link>
           <div className="topbar__right">
-            <CoinBadge />
             <Link className="auth-chip" href="/saju">
               사주 보기
             </Link>
@@ -171,63 +148,6 @@ export default async function MyPage() {
             있습니다.
           </p>
         </div>
-
-        <section className="mypage-section">
-          <div className="mypage-section__head">
-            <h2>내 코인</h2>
-            <span>{balance}개</span>
-          </div>
-          <div className="my-wallet">
-            <p className="my-wallet__value">🪙 <b>{balance}</b> 코인</p>
-            <Link className="btn btn--primary btn--sm" href="/charge">
-              코인 충전
-            </Link>
-          </div>
-        </section>
-
-        <section className="mypage-section">
-          <div className="mypage-section__head">
-            <h2>연 유료 리포트</h2>
-            <span>{unlockedRows.length}개</span>
-          </div>
-          {unlockedRows.length ? (
-            <ul className="saved-list">
-              {unlockedRows.map((row) => {
-                const product = productOf(row.report_type);
-                return (
-                  <li className="saved-item" key={`${row.report_type}-${row.target_key}`}>
-                    <div className="saved-item__top">
-                      <span className="saved-item__title">
-                        {product ? product.title : row.report_type}
-                      </span>
-                      <span className="saved-item__date">{formatDate(row.created_at)}</span>
-                    </div>
-                    <span className="saved-item__meta">
-                      {row.coins_spent}코인 사용 · 다시 열어도 추가 결제 없음
-                    </span>
-                    <div className="saved-item__actions">
-                      <Link
-                        href={
-                          row.report_type === "saju"
-                            ? "/saju"
-                            : `/report/${row.report_type}`
-                        }
-                      >
-                        다시 보기 →
-                      </Link>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <div className="empty-state">
-              아직 연 리포트가 없어요.
-              <br />
-              <Link href="/">{PRODUCTS.length}가지 리포트 보러 가기 →</Link>
-            </div>
-          )}
-        </section>
 
         <section className="mypage-section">
           <div className="mypage-section__head">

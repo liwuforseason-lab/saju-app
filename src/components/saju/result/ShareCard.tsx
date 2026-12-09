@@ -72,7 +72,7 @@ export default function ShareCard({ engine, result }: Props) {
             if (navigator.share) {
               try {
                 await navigator.share({
-                  title: "운세 한 스푼 — 내 사주팔자",
+                  title: "달서당 — 내 사주팔자",
                   text: summary,
                   url,
                 });

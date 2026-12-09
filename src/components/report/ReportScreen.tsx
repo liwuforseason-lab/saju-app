@@ -3,28 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import AuthChip from "@/components/auth/AuthChip";
+import AdSlot from "@/components/ads/AdSlot";
 import BirthFields, { EMPTY_BIRTH, type BirthValue } from "@/components/board/BirthFields";
-import CoinBadge from "@/components/kid/CoinBadge";
-import KidFooter from "@/components/kid/KidFooter";
 import BottomTabs from "@/components/kid/BottomTabs";
-import { unlockKey, useUnlock, useWallet } from "@/components/kid/useWallet";
-import {
-  PRODUCTS,
-  productOf,
-  productPriceKrw,
-  reportTargetKey,
-  type ReportType,
-} from "@/lib/coins";
+import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/site/SiteHeader";
+import { PRODUCTS, productOf, reportPath, type ReportType } from "@/lib/products";
 import { buildReport, type ReportDoc } from "@/lib/reports";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 
 interface Props {
   type: ReportType;
-}
-
-function pad2(value: number): string {
-  return value < 10 ? `0${value}` : `${value}`;
 }
 
 function readBirth(params: URLSearchParams, prefix = ""): BirthValue {
@@ -47,8 +36,6 @@ function readBirth(params: URLSearchParams, prefix = ""): BirthValue {
 export default function ReportScreen({ type }: Props) {
   const search = useSearchParams();
   const product = productOf(type) ?? PRODUCTS[0];
-  const wallet = useWallet();
-  const { unlock, busy } = useUnlock();
   const topRef = useRef<HTMLDivElement | null>(null);
 
   const [engine, setEngine] = useState<SajuEngine | null>(null);
@@ -60,12 +47,10 @@ export default function ReportScreen({ type }: Props) {
     year: 1997,
   });
   const [result, setResult] = useState<SajuResult | null>(null);
-  const [partnerResult, setPartnerResult] = useState<SajuResult | null>(null);
   const [doc, setDoc] = useState<ReportDoc | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busyPreview, setBusyPreview] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [justUnlocked, setJustUnlocked] = useState(false);
   const autoRan = useRef(false);
   const [paramsReady, setParamsReady] = useState(false);
 
@@ -97,17 +82,9 @@ export default function ReportScreen({ type }: Props) {
     }
   }, [search]);
 
-  const targetKey = useMemo(() => {
-    const base = reportTargetKey(birth);
-    if (type !== "gunghap") return base;
-    return `${base}__${reportTargetKey(partnerBirth)}`;
-  }, [birth, partnerBirth, type]);
-
-  const isUnlocked = Boolean(doc && wallet.unlocked.has(unlockKey(type, targetKey))) || justUnlocked;
-
   const compute = useCallback(async () => {
     if (!engine) return;
-    setBusyPreview(true);
+    setBusy(true);
     setError(null);
     setMessage(null);
     try {
@@ -140,7 +117,6 @@ export default function ReportScreen({ type }: Props) {
       if (!built) throw new Error("리포트를 만들지 못했어요.");
 
       setResult(mine);
-      setPartnerResult(partner);
       setDoc(built);
       try {
         window.localStorage.setItem(
@@ -158,11 +134,11 @@ export default function ReportScreen({ type }: Props) {
         caught instanceof Error ? caught.message : "생년월일을 다시 확인해 주세요.",
       );
     } finally {
-      setBusyPreview(false);
+      setBusy(false);
     }
   }, [birth, engine, name, partnerBirth, partnerName, type]);
 
-  /** 궁합 보드처럼 ?y=… 로 들어온 경우엔 입력값이 반영된 뒤 바로 미리보기를 계산합니다. */
+  /** 궁합 보드처럼 ?y=… 로 들어온 경우엔 입력값이 반영된 뒤 바로 계산합니다. */
   useEffect(() => {
     if (!paramsReady || autoRan.current || !engine) return;
     const params = new URLSearchParams(search?.toString() ?? "");
@@ -171,24 +147,9 @@ export default function ReportScreen({ type }: Props) {
     void compute();
   }, [compute, engine, paramsReady, search]);
 
-  const handleUnlock = useCallback(async () => {
-    setMessage(null);
-    const outcome = await unlock(type, targetKey);
-    if (outcome.ok) {
-      setJustUnlocked(true);
-      setMessage(outcome.already ? "이미 열어 둔 리포트예요." : "잠금이 풀렸어요! 아래에서 전체 해설을 읽어 보세요.");
-      return;
-    }
-    if (outcome.error === "unauthorized") {
-      setMessage("로그인하면 코인으로 열 수 있어요.");
-      return;
-    }
-    setMessage(outcome.message);
-  }, [targetKey, type, unlock]);
-
   const share = useCallback(async () => {
     if (!doc) return;
-    const text = `${doc.title}\n${doc.headline}\n\n운세 한 스푼에서 봤어요 🪙`;
+    const text = `${doc.title}\n${doc.headline}\n\n달서당에서 무료로 봤어요 🌙`;
     try {
       if (navigator.share) {
         await navigator.share({ title: doc.title, text });
@@ -201,60 +162,34 @@ export default function ReportScreen({ type }: Props) {
     }
   }, [doc]);
 
-  const loginHref = `/login?next=${encodeURIComponent(`/report/${type}`)}`;
-  const chargeHref = `/charge?next=${encodeURIComponent(`/report/${type}`)}`;
+  const sections = useMemo(
+    () =>
+      doc?.sections.map((section) => ({
+        ...section,
+        paragraphs: section.paragraphs.filter((paragraph) => paragraph.trim().length > 0),
+        bullets: section.bullets?.filter((bullet) => bullet.trim().length > 0) ?? [],
+      })) ?? [],
+    [doc],
+  );
 
   return (
     <>
-      <main className="app app--kid" ref={topRef}>
-        <header className="kid-topbar">
-          <Link className="kid-back" href="/" prefetch={false} aria-label="홈으로">
-            ←
-          </Link>
-          <Link className="kid-brand kid-brand--small" href="/" prefetch={false}>
-            <span className="kid-brand__mark" aria-hidden="true">✦</span>
-            <b>운세 한 스푼</b>
-          </Link>
-          <div className="kid-topbar__right">
-            <CoinBadge />
-            <AuthChip />
-          </div>
-        </header>
+      <main className="app app--wide" ref={topRef}>
+        <SiteHeader back title={product.title} />
 
-        <section className={`report-hero report-hero--${product.accent}`}>
-          <div className="report-hero__thumb">
-            <picture>
-              <source srcSet={product.image} type="image/webp" />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={product.image.replace(/\.webp$/, ".jpg")}
-                alt=""
-                width={240}
-                height={300}
-              />
-            </picture>
-          </div>
-          <div className="report-hero__body">
-            <p className="report-hero__kicker">{product.emoji} 유료 리포트</p>
-            <h1>{product.title}</h1>
-            <p>{product.lead}</p>
-            <div className="report-hero__price">
-              <span className="coin">
-                🪙 <b>{product.coins}</b>
-              </span>
-              <span>{productPriceKrw(product).toLocaleString("ko-KR")}원</span>
-              {product.originalCoins ? (
-                <s>{product.originalCoins}코인</s>
-              ) : null}
-            </div>
-          </div>
+        <section className={`page-hero page-hero--${product.accent}`}>
+          <p className="page-hero__kicker">
+            {product.emoji} 무료 풀이 · {product.hanja}
+          </p>
+          <h1>{product.title}</h1>
+          <p>{product.lead}</p>
         </section>
 
         {!doc ? (
           <section className="card report-form">
             <div className="card__head">
-              <h3>생년월일을 알려 주세요</h3>
-              <span className="card__sub">무료 미리보기</span>
+              <h2>생년월일을 알려 주세요</h2>
+              <span className="card__sub">무료 · 로그인 없이</span>
             </div>
             <p className="body">
               사주는 태어난 해·달·일·시로 계산해요. 모르는 항목은 비워 두어도 괜찮아요.
@@ -275,7 +210,11 @@ export default function ReportScreen({ type }: Props) {
               />
             </div>
 
-            <BirthFields value={birth} onChange={(patch) => setBirth((prev) => ({ ...prev, ...patch }))} idPrefix="me" />
+            <BirthFields
+              value={birth}
+              onChange={(patch) => setBirth((prev) => ({ ...prev, ...patch }))}
+              idPrefix="me"
+            />
 
             {type === "gunghap" ? (
               <div className="report-partner">
@@ -312,9 +251,9 @@ export default function ReportScreen({ type }: Props) {
               className="btn btn--primary btn--full"
               type="button"
               onClick={() => void compute()}
-              disabled={busyPreview || !engine}
+              disabled={busy || !engine}
             >
-              {busyPreview ? "계산 중…" : "무료로 미리보기"}
+              {busy ? "계산 중…" : "무료로 풀이 보기"}
               <span className="btn__arrow">→</span>
             </button>
           </section>
@@ -340,131 +279,94 @@ export default function ReportScreen({ type }: Props) {
               ))}
             </section>
 
-            {isUnlocked ? (
-              <section className="report-full">
-                {doc.sections.map((section) => (
-                  <article className="report-block" key={section.heading}>
-                    <h3>{section.heading}</h3>
-                    {section.paragraphs
-                      .filter((paragraph) => paragraph.trim().length > 0)
-                      .map((paragraph, index) => (
-                        <p key={index}>{paragraph.replace(/\*\*/g, "")}</p>
+            <AdSlot variant="top" />
+
+            <section className="report-full">
+              {sections.map((section) => (
+                <article className="report-block" key={section.heading}>
+                  <h3>{section.heading}</h3>
+                  {section.paragraphs.map((paragraph, index) => (
+                    <p key={index}>{paragraph.replace(/\*\*/g, "")}</p>
+                  ))}
+                  {section.bullets && section.bullets.length ? (
+                    <ul>
+                      {section.bullets.map((bullet, index) => (
+                        <li key={index}>{bullet.replace(/\*\*/g, "")}</li>
                       ))}
-                    {section.bullets && section.bullets.length ? (
-                      <ul>
-                        {section.bullets
-                          .filter((bullet) => bullet.trim().length > 0)
-                          .map((bullet, index) => (
-                            <li key={index}>{bullet.replace(/\*\*/g, "")}</li>
-                          ))}
-                      </ul>
-                    ) : null}
-                  </article>
-                ))}
-                <p className="report-closing">{doc.closing}</p>
-                <div className="report-actions">
-                  <button className="btn btn--soft btn--sm" type="button" onClick={() => void share()}>
-                    결과 공유
-                  </button>
-                  <Link className="btn btn--soft btn--sm" href="/my" prefetch={false}>
-                    보관함에서 다시 보기
-                  </Link>
-                  <button
-                    className="btn btn--soft btn--sm"
-                    type="button"
-                    onClick={() => {
-                      setDoc(null);
-                      setJustUnlocked(false);
-                    }}
-                  >
-                    다른 사주 보기
-                  </button>
-                </div>
-              </section>
-            ) : (
-              <section className="locked">
-                <div className="locked__head">
-                  <span className="locked__lock" aria-hidden="true">🔒</span>
-                  <div>
-                    <h3>여기부터는 코인으로 열려요</h3>
-                    <p>
-                      전체 {doc.sections.length}개 장 · {product.coins}코인 (
-                      {productPriceKrw(product).toLocaleString("ko-KR")}원)
-                    </p>
-                  </div>
-                </div>
-
-                <ul className="locked__list">
-                  {doc.lockedTitles.map((title, index) => (
-                    <li key={title}>
-                      <span className="locked__num">{index + 1}</span>
-                      {title.replace(/^\d+\.\s*/, "")}
-                      <span className="locked__dots" aria-hidden="true" />
-                      🔒
-                    </li>
-                  ))}
-                </ul>
-
-                {message ? (
-                  <p className="locked__message" role="status">
-                    {message}
-                  </p>
-                ) : null}
-
-                {!wallet.loggedIn ? (
-                  <Link className="btn btn--primary btn--full" href={loginHref} prefetch={false}>
-                    카카오로 로그인하고 열기
-                    <span className="btn__arrow">→</span>
-                  </Link>
-                ) : wallet.balance < product.coins ? (
-                  <>
-                    <p className="locked__balance">
-                      보유 코인 {wallet.balance}개 · {product.coins - wallet.balance}개 부족해요
-                    </p>
-                    <Link className="btn btn--primary btn--full" href={chargeHref} prefetch={false}>
-                      코인 충전하고 열기
-                      <span className="btn__arrow">→</span>
-                    </Link>
-                  </>
-                ) : (
-                  <button
-                    className="btn btn--primary btn--full"
-                    type="button"
-                    onClick={() => void handleUnlock()}
-                    disabled={busy}
-                  >
-                    {busy ? "여는 중…" : `${product.coins}코인으로 전체 해설 열기`}
-                    <span className="btn__arrow">→</span>
-                  </button>
-                )}
-
-                <p className="locked__note">
-                  보유 코인 {wallet.loggedIn ? `${wallet.balance}개` : "—"} · 한 번 열면 다시 결제하지 않아요
-                </p>
-              </section>
-            )}
-
-            <section className="kid-section">
-              <div className="kid-section__head">
-                <h2>이어서 볼 만한 것</h2>
-                <p>코인 하나로 하나씩 열어 보세요</p>
+                    </ul>
+                  ) : null}
+                </article>
+              ))}
+              <p className="report-closing">{doc.closing}</p>
+              <div className="report-actions">
+                <button className="btn btn--soft btn--sm" type="button" onClick={() => void share()}>
+                  결과 공유
+                </button>
+                <Link className="btn btn--soft btn--sm" href="/my" prefetch={false}>
+                  보관함에서 다시 보기
+                </Link>
+                <button
+                  className="btn btn--soft btn--sm"
+                  type="button"
+                  onClick={() => setDoc(null)}
+                >
+                  다른 사주 보기
+                </button>
               </div>
-              <div className="mini-products">
-                {PRODUCTS.filter((item) => item.type !== type)
-                  .slice(0, 4)
-                  .map((item) => (
-                    <Link className="mini-product" href={`/report/${item.type}`} key={item.type} prefetch={false}>
-                      <span aria-hidden="true">{item.emoji}</span>
-                      <b>{item.title}</b>
-                      <small>🪙 {item.coins}</small>
-                    </Link>
-                  ))}
+              {message ? (
+                <p className="hint" role="status">
+                  {message}
+                </p>
+              ) : null}
+            </section>
+
+            <section className="cta-band">
+              <p>오늘의 기운까지 함께 보고 싶다면</p>
+              <h2>내 사주 전체와 띠별 운세</h2>
+              <div className="cta-band__row">
+                <Link className="btn btn--primary" href="/saju" prefetch={false}>
+                  사주 전체 보기
+                </Link>
+                <Link className="btn btn--soft" href="/zodiac" prefetch={false}>
+                  띠별 운세
+                </Link>
               </div>
             </section>
+
+            <AdSlot variant="middle" />
+
+            <section className="home-menu">
+              <div className="sec-head">
+                <p className="sec-head__kicker">모두 무료예요</p>
+                <h2>이어서 볼 만한 풀이</h2>
+              </div>
+              <div className="menu-grid">
+                {PRODUCTS.filter((item) => item.type !== type).map((item) => (
+                  <Link
+                    className={`menu-card menu-card--${item.accent}`}
+                    href={reportPath(item.type)}
+                    key={item.type}
+                    prefetch={false}
+                  >
+                    <span className="menu-card__hanja" aria-hidden="true">
+                      {item.hanja}
+                    </span>
+                    <span className="menu-card__emoji" aria-hidden="true">
+                      {item.emoji}
+                    </span>
+                    <b>{item.title}</b>
+                    <small>{item.tagline}</small>
+                    <span className="menu-card__free">무료</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+
+            <AdSlot variant="bottom" />
           </>
         )}
 
-        <KidFooter />
+        <SiteFooter />
       </main>
       <BottomTabs />
     </>

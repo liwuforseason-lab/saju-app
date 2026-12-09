@@ -62,7 +62,7 @@ export default function LoadingScreen({ onDone }: { onDone: () => void }) {
           <span style={{ width: `${percent}%` }} />
         </div>
         <p className="loading__hint">여덟 글자를 세우고 오행의 균형을 재고 있어요</p>
-        <AdSlot variant="loading" />
+        <AdSlot variant="middle" />
       </div>
     </section>
   );

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ReportScreen from "@/components/report/ReportScreen";
-import { PRODUCTS, isReportType } from "@/lib/coins";
+import { PRODUCTS, isReportType } from "@/lib/products";
 
 interface Params {
   params: Promise<{ type: string }>;

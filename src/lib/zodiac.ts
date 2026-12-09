@@ -1,0 +1,548 @@
+/**
+ * 띠별 운세.
+ * 오늘의 일진(일주)과 각 띠의 지지 관계(합·충·원진)를 기준으로,
+ * 날짜와 띠로만 결정되는(같은 날 같은 띠 → 같은 결과) 운세를 만듭니다.
+ * 숏폼에서 "이번 주 ○○띠"로 유입된 사람이 바로 확인할 수 있는 화면입니다.
+ */
+
+import { computeSaju } from "@/lib/saju";
+import type { BandTone } from "@/lib/saju/types";
+
+export interface ZodiacAnimal {
+  key: string;
+  /** "쥐" */
+  name: string;
+  /** "쥐띠" */
+  fullName: string;
+  /** 지지 한자 "子" */
+  hanja: string;
+  /** 지지 "자" */
+  zhi: string;
+  emoji: string;
+  /** 한 줄 성격 */
+  traits: string;
+  strengths: string[];
+  caution: string;
+  /** 잘 맞는 띠 (삼합) */
+  friends: string[];
+  /** 부딪히기 쉬운 띠 (충) */
+  rival: string;
+  birthYears: number[];
+}
+
+const RAW: Omit<ZodiacAnimal, "birthYears">[] = [
+  {
+    key: "rat",
+    name: "쥐",
+    fullName: "쥐띠",
+    hanja: "子",
+    zhi: "자",
+    emoji: "🐭",
+    traits: "눈치가 빠르고 살림 감각이 좋아, 작은 것도 놓치지 않고 챙깁니다.",
+    strengths: ["순발력", "정보 수집", "알뜰함"],
+    caution: "계산이 앞서면 정이 없다는 말을 들을 수 있어요.",
+    friends: ["용띠", "원숭이띠"],
+    rival: "말띠",
+  },
+  {
+    key: "ox",
+    name: "소",
+    fullName: "소띠",
+    hanja: "丑",
+    zhi: "축",
+    emoji: "🐮",
+    traits: "느려 보여도 끝까지 해내는 힘이 있어, 맡은 일을 조용히 완성합니다.",
+    strengths: ["우직함", "인내", "신뢰"],
+    caution: "고집이 세져 한 번 꺾이면 말을 듣지 않을 수 있어요.",
+    friends: ["뱀띠", "닭띠"],
+    rival: "양띠",
+  },
+  {
+    key: "tiger",
+    name: "호랑이",
+    fullName: "호랑이띠",
+    hanja: "寅",
+    zhi: "인",
+    emoji: "🐯",
+    traits: "기세가 좋고 앞장서는 걸 좋아해, 시작하는 순간의 힘이 남다릅니다.",
+    strengths: ["추진력", "용기", "리더십"],
+    caution: "앞뒤 안 가리고 나서면 주변에 상처를 남길 수 있어요.",
+    friends: ["말띠", "개띠"],
+    rival: "원숭이띠",
+  },
+  {
+    key: "rabbit",
+    name: "토끼",
+    fullName: "토끼띠",
+    hanja: "卯",
+    zhi: "묘",
+    emoji: "🐰",
+    traits: "분위기를 잘 읽고 사람을 편안하게 만드는 감각이 있어요.",
+    strengths: ["섬세함", "친화력", "미적 감각"],
+    caution: "눈치를 보다 하고 싶은 말을 삼키기 쉬워요.",
+    friends: ["돼지띠", "양띠"],
+    rival: "닭띠",
+  },
+  {
+    key: "dragon",
+    name: "용",
+    fullName: "용띠",
+    hanja: "辰",
+    zhi: "진",
+    emoji: "🐲",
+    traits: "판이 커지고, 남들이 엄두 못 내는 일을 기획합니다.",
+    strengths: ["기획력", "카리스마", "스케일"],
+    caution: "기대가 크다 보니 사소한 것에 실망하기 쉬워요.",
+    friends: ["쥐띠", "원숭이띠"],
+    rival: "개띠",
+  },
+  {
+    key: "snake",
+    name: "뱀",
+    fullName: "뱀띠",
+    hanja: "巳",
+    zhi: "사",
+    emoji: "🐍",
+    traits: "생각이 깊고 말을 아껴서, 결정적인 순간에 정확히 말합니다.",
+    strengths: ["통찰", "집중", "절제"],
+    caution: "속을 너무 감추면 오해를 살 수 있어요.",
+    friends: ["소띠", "닭띠"],
+    rival: "돼지띠",
+  },
+  {
+    key: "horse",
+    name: "말",
+    fullName: "말띠",
+    hanja: "午",
+    zhi: "오",
+    emoji: "🐴",
+    traits: "몸과 마음이 빠르게 움직여, 떠오른 아이디어를 바로 실행합니다.",
+    strengths: ["속도", "활동량", "표현력"],
+    caution: "급하게 결론을 내면 일이 두 번 돌아가요.",
+    friends: ["호랑이띠", "개띠"],
+    rival: "쥐띠",
+  },
+  {
+    key: "sheep",
+    name: "양",
+    fullName: "양띠",
+    hanja: "未",
+    zhi: "미",
+    emoji: "🐑",
+    traits: "정이 많고 온도를 맞춰 주는 데 능해, 모임에 꼭 필요한 사람입니다.",
+    strengths: ["배려", "감수성", "협력"],
+    caution: "거절을 못 해 마음이 지치기 쉬워요.",
+    friends: ["토끼띠", "돼지띠"],
+    rival: "소띠",
+  },
+  {
+    key: "monkey",
+    name: "원숭이",
+    fullName: "원숭이띠",
+    hanja: "申",
+    zhi: "신",
+    emoji: "🐵",
+    traits: "요령이 좋고 배우는 속도가 빨라, 새 환경에도 금방 적응합니다.",
+    strengths: ["재치", "응용력", "유연함"],
+    caution: "쉽게 재미를 찾다 보니 한 가지가 안 깊어질 수 있어요.",
+    friends: ["쥐띠", "용띠"],
+    rival: "호랑이띠",
+  },
+  {
+    key: "rooster",
+    name: "닭",
+    fullName: "닭띠",
+    hanja: "酉",
+    zhi: "유",
+    emoji: "🐔",
+    traits: "부지런하고 기준이 분명해, 일의 완성도가 높습니다.",
+    strengths: ["정확함", "성실", "디테일"],
+    caution: "잔소리처럼 들릴 수 있어 말투를 한 번 접어야 해요.",
+    friends: ["소띠", "뱀띠"],
+    rival: "토끼띠",
+  },
+  {
+    key: "dog",
+    name: "개",
+    fullName: "개띠",
+    hanja: "戌",
+    zhi: "술",
+    emoji: "🐶",
+    traits: "의리가 있고 사람을 끝까지 챙기는 편이라 신뢰를 얻습니다.",
+    strengths: ["의리", "책임감", "직감"],
+    caution: "서운한 걸 오래 기억해서 관계가 무거워질 수 있어요.",
+    friends: ["호랑이띠", "말띠"],
+    rival: "용띠",
+  },
+  {
+    key: "pig",
+    name: "돼지",
+    fullName: "돼지띠",
+    hanja: "亥",
+    zhi: "해",
+    emoji: "🐷",
+    traits: "복을 부르는 그릇이 넓어, 먹고 나누는 자리에서 운이 트입니다.",
+    strengths: ["포용력", "복", "낙천성"],
+    caution: "괜한 걱정을 사서 하거나 지출이 새기 쉬워요.",
+    friends: ["토끼띠", "양띠"],
+    rival: "뱀띠",
+  },
+];
+
+/** 1900~2026년 사이 그 띠에 해당하는 해 (최근 것부터) */
+function yearsOf(name: string): number[] {
+  const index = ["쥐", "소", "호랑이", "토끼", "용", "뱀", "말", "양", "원숭이", "닭", "개", "돼지"].indexOf(name);
+  const years: number[] = [];
+  for (let year = 2026; year >= 1936; year -= 1) {
+    if (((year - 4) % 12 + 12) % 12 === index) years.push(year);
+  }
+  return years;
+}
+
+export const ZODIAC: ZodiacAnimal[] = RAW.map((animal) => ({
+  ...animal,
+  birthYears: yearsOf(animal.name),
+}));
+
+export function zodiacOf(key: string): ZodiacAnimal | undefined {
+  return ZODIAC.find((animal) => animal.key === key);
+}
+
+/* ────────────────────────── 날짜·일진 ────────────────────────── */
+
+export interface SeoulDate {
+  year: number;
+  month: number;
+  day: number;
+  key: string;
+  label: string;
+  weekday: string;
+}
+
+/** 서버(UTC)·브라우저 어디서 계산해도 같은 '서울 오늘'을 씁니다. */
+export function seoulToday(base = new Date()): SeoulDate {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(base);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const year = Number(get("year"));
+  const month = Number(get("month"));
+  const day = Number(get("day"));
+  const weekday = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    weekday: "long",
+  }).format(base);
+  return {
+    year,
+    month,
+    day,
+    key: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+    label: `${year}년 ${month}월 ${day}일`,
+    weekday,
+  };
+}
+
+export interface DayGanja {
+  gan: string;
+  zhi: string;
+  ganja: string;
+  hanja: string;
+}
+
+/** 그날의 일진(일주) — 엔진으로 해당 날짜의 일주를 계산합니다. */
+export function dayGanjaOf(date: SeoulDate): DayGanja {
+  const result = computeSaju({
+    gender: "n",
+    calendar: "solar",
+    leap: false,
+    year: date.year,
+    month: date.month,
+    day: date.day,
+    timeIndex: -1,
+  });
+  return {
+    gan: result.dayGan,
+    zhi: result.dayZhi,
+    ganja: `${result.dayGan}${result.dayZhi}`,
+    hanja: `${result.dayGanHanja}${result.dayZhiHanja}`,
+  };
+}
+
+/* ────────────────────────── 관계 ────────────────────────── */
+
+const YUKHAP: Record<string, string> = {
+  자: "축", 축: "자", 인: "해", 해: "인", 묘: "술", 술: "묘",
+  진: "유", 유: "진", 사: "신", 신: "사", 오: "미", 미: "오",
+};
+const CHUNG: Record<string, string> = {
+  자: "오", 오: "자", 축: "미", 미: "축", 인: "신", 신: "인",
+  묘: "유", 유: "묘", 진: "술", 술: "진", 사: "해", 해: "사",
+};
+const WONJIN: Record<string, string> = {
+  자: "미", 미: "자", 축: "오", 오: "축", 인: "유", 유: "인",
+  묘: "신", 신: "묘", 진: "해", 해: "진", 사: "술", 술: "사",
+};
+const SAMHAP = [
+  ["신", "자", "진"],
+  ["해", "묘", "미"],
+  ["인", "오", "술"],
+  ["사", "유", "축"],
+];
+
+type RelationType = "same" | "yukhap" | "samhap" | "chung" | "wonjin" | "none";
+
+function relationOf(a: string, b: string): { type: RelationType; score: number; label: string } {
+  if (a === b) return { type: "same", score: 6, label: "같은 기운이 겹치는 날" };
+  if (YUKHAP[a] === b) return { type: "yukhap", score: 14, label: "육합(六合)이 들어오는 날" };
+  if (CHUNG[a] === b) return { type: "chung", score: -11, label: "충(沖)이 부딪히는 날" };
+  if (WONJIN[a] === b) return { type: "wonjin", score: -7, label: "원진(怨嗔)이 스치는 날" };
+  if (SAMHAP.some((group) => group.includes(a) && group.includes(b)))
+    return { type: "samhap", score: 10, label: "삼합(三合)으로 힘이 모이는 날" };
+  return { type: "none", score: 0, label: "특별한 합·충 없이 담백한 날" };
+}
+
+/* ────────────────────────── 운세 계산 ────────────────────────── */
+
+export type ZodiacTone = BandTone;
+
+export interface ZodiacPart {
+  score: number;
+  text: string;
+}
+
+export interface ZodiacFortune {
+  animal: ZodiacAnimal;
+  date: SeoulDate;
+  day: DayGanja;
+  relationLabel: string;
+  relationType: RelationType;
+  score: number;
+  tone: ZodiacTone;
+  bandLabel: string;
+  headline: string;
+  summary: string;
+  money: ZodiacPart;
+  love: ZodiacPart;
+  work: ZodiacPart;
+  health: ZodiacPart;
+  lucky: {
+    color: { name: string; hex: string };
+    number: number;
+    hour: string;
+    place: string;
+  };
+  doThis: string;
+  avoidThis: string;
+}
+
+function hash(text: string): number {
+  let value = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    value = (value * 31 + text.charCodeAt(index)) % 1000003;
+  }
+  return value;
+}
+
+function pick<T>(list: T[], seed: number): T {
+  return list[seed % list.length];
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+const COLORS = [
+  { name: "먹빛 남색", hex: "#1B2A4A" },
+  { name: "달빛 금색", hex: "#D9B96A" },
+  { name: "살구빛", hex: "#EFB98F" },
+  { name: "솔잎 초록", hex: "#4F7A5C" },
+  { name: "흰 쌀빛", hex: "#F2E9D8" },
+  { name: "자주빛", hex: "#7A4468" },
+  { name: "하늘 청색", hex: "#7EA6C4" },
+  { name: "은회색", hex: "#B9BEC7" },
+];
+
+const HOURS = ["자시(23~01시)", "축시(01~03시)", "인시(03~05시)", "묘시(05~07시)", "진시(07~09시)", "사시(09~11시)", "오시(11~13시)", "미시(13~15시)", "신시(15~17시)", "유시(17~19시)", "술시(19~21시)", "해시(21~23시)"];
+const PLACES = ["집과 가까운 곳", "물이 보이는 곳", "조용한 카페", "사람 많은 거리", "해가 잘 드는 창가", "오래된 골목", "서점", "공원 산책로"];
+
+const MONEY: Record<ZodiacTone, string[]> = {
+  up: [
+    "미뤄 둔 돈이 들어올 수 있어요. 정산·환급·더치페이를 오늘 확인해 보세요.",
+    "작은 지출을 줄인 만큼 그대로 남는 날이에요. 자동결제 목록을 한 번 훑어보세요.",
+    "부수입 아이디어가 떠오르면 바로 메모하세요. 오늘 적은 생각이 다음 달 현금이 됩니다.",
+  ],
+  mid: [
+    "들어오는 만큼 나가는 날이에요. 큰 결제는 하루만 미뤄도 판단이 달라져요.",
+    "재물은 잔잔해요. 오늘은 벌기보다 새는 곳을 막는 쪽이 이득입니다.",
+    "누군가에게 사는 커피 한 잔이 다음 기회가 돼요. 다만 과한 지출은 금물.",
+  ],
+  down: [
+    "충동구매가 특히 위험한 날이에요. 장바구니에 담아 두고 하루 뒤에 보세요.",
+    "돈 얘기로 감정이 상할 수 있어요. 금액을 정할 때는 말보다 문자로.",
+    "예상 밖의 지출이 생기기 쉬우니 작은 비상금을 남겨 두세요.",
+  ],
+};
+
+const LOVE: Record<ZodiacTone, string[]> = {
+  up: [
+    "먼저 연락한 쪽이 오늘의 주인공이에요. 짧은 안부 한 줄이면 충분합니다.",
+    "말이 잘 통하는 날이에요. 미뤄 둔 고백이나 사과를 꺼내기 좋습니다.",
+    "만남·소개 자리가 좋아요. 나갈 일이 있다면 한 번 더 단장해 보세요.",
+  ],
+  mid: [
+    "관계는 잔잔해요. 굳이 확인하려 들지 않으면 편안한 하루가 됩니다.",
+    "상대의 말을 한 번 더 듣는 게 좋아요. 오늘은 답보다 질문이 잘 먹힙니다.",
+    "혼자만의 시간도 좋아요. 마음을 정리하면 다음 만남이 가벼워져요.",
+  ],
+  down: [
+    "서운한 마음이 커지기 쉬운 날이에요. 그 말은 하루 묵혔다가 전하세요.",
+    "연락이 늦거나 말투가 차갑게 느껴질 수 있어요. 단정하지 마세요.",
+    "감정으로 결정하지 마세요. 오늘의 결론은 내일 다시 확인해 보세요.",
+  ],
+};
+
+const WORK: Record<ZodiacTone, string[]> = {
+  up: [
+    "미뤄 둔 일을 시작하기 좋은 날이에요. 가장 하기 싫은 일부터 5분만 붙어 보세요.",
+    "제안·보고가 잘 먹히는 날이에요. 오늘은 눈치보다 타이밍입니다.",
+    "집중이 오래 가는 날이에요. 방해 알림을 잠시 꺼 두면 일이 두 배로 줄어요.",
+  ],
+  mid: [
+    "새로 벌이기보다 정리하기 좋은 날이에요. 책상과 할 일 목록을 함께 치워 보세요.",
+    "무난하게 흘러가요. 대신 확인 한 번을 더 하면 실수가 줄어듭니다.",
+    "회의보다 혼자 하는 일이 잘 풀려요. 중요한 판단은 오전에 끝내 두세요.",
+  ],
+  down: [
+    "말실수가 생기기 쉬워요. 보내기 전에 한 번 읽고 보내세요.",
+    "일이 두 번 돌아갈 수 있어요. 약속 시간과 마감을 메모해 두세요.",
+    "무리한 확장은 피하세요. 오늘은 지키는 게 이기는 날입니다.",
+  ],
+};
+
+const HEALTH: Record<ZodiacTone, string[]> = {
+  up: [
+    "몸이 가벼운 날이에요. 20분만 걸어도 컨디션이 오래 갑니다.",
+    "잠이 잘 오는 흐름이에요. 평소보다 30분 일찍 눕는 것만으로 충분합니다.",
+    "물을 자주 마셔 주세요. 기운이 좋을수록 갈증을 놓치기 쉬워요.",
+  ],
+  mid: [
+    "컨디션은 평소와 비슷해요. 자세와 눈의 피로만 조금 신경 써 주세요.",
+    "소화가 더딜 수 있어요. 저녁은 가볍게, 늦은 야식은 피하세요.",
+    "목과 어깨가 뭉치기 쉬워요. 한 시간에 한 번 스트레칭이 약입니다.",
+  ],
+  down: [
+    "체력이 먼저 떨어지는 날이에요. 약속을 하나만 줄여도 하루가 편해집니다.",
+    "찬 음식과 늦은 술은 피하세요. 오늘은 따뜻한 물이 최고의 개운법이에요.",
+    "예민해지기 쉬워요. 잠을 충분히 자면 내일 흐름이 바뀝니다.",
+  ],
+};
+
+const HEADLINE: Record<ZodiacTone, string[]> = {
+  up: [
+    "밀어붙이면 되는 날",
+    "기다리던 답이 오는 날",
+    "사람과 돈이 함께 움직여요",
+    "한 걸음 앞서 나가도 좋아요",
+  ],
+  mid: [
+    "정리하고 다지기 좋은 날",
+    "잔잔하게 흘러가는 하루",
+    "무리만 하지 않으면 괜찮아요",
+    "오늘은 확인이 이득이에요",
+  ],
+  down: [
+    "한 박자 쉬어 가는 날",
+    "말을 아끼면 복이 와요",
+    "큰 결정은 내일로",
+    "지키는 게 이기는 날",
+  ],
+};
+
+const DO: Record<ZodiacTone, string[]> = {
+  up: ["먼저 연락하기", "미뤄 둔 신청 하나 끝내기", "고마운 사람에게 한마디", "지출 내역 확인하기"],
+  mid: ["책상 위 하나 치우기", "내일 할 일 세 줄 적기", "물 1.5L 마시기", "안 쓰는 구독 해지하기"],
+  down: ["일찍 자기", "큰 결제 미루기", "말 한 번 곱씹기", "따뜻한 물 마시기"],
+};
+
+const AVOID: Record<ZodiacTone, string[]> = {
+  up: ["과한 자신감", "약속 시간 늦기", "한 번에 여러 일 벌이기", "충동 지출"],
+  mid: ["새벽까지 미루는 결정", "남과 비교하기", "무리한 약속 추가", "늦은 야식"],
+  down: ["감정적인 연락", "큰 금액 결제", "무리한 운동", "뒷말"],
+};
+
+function toneOf(score: number): ZodiacTone {
+  if (score >= 70) return "up";
+  if (score >= 55) return "mid";
+  return "down";
+}
+
+function bandLabel(score: number): string {
+  if (score >= 85) return "아주 좋은 날";
+  if (score >= 70) return "좋은 날";
+  if (score >= 55) return "무난한 날";
+  return "조심스러운 날";
+}
+
+/** 받침 유무에 따라 조사를 고릅니다 (연락→은, 결제→는). */
+export function josaEun(word: string): string {
+  const last = word.trim().slice(-1);
+  const code = last.charCodeAt(0);
+  if (!Number.isFinite(code) || code < 0xac00 || code > 0xd7a3) return "는";
+  return (code - 0xac00) % 28 !== 0 ? "은" : "는";
+}
+
+/** 띠 하나의 오늘 운세 */
+export function zodiacFortune(animal: ZodiacAnimal, date: SeoulDate): ZodiacFortune {
+  const day = dayGanjaOf(date);
+  const relation = relationOf(animal.zhi, day.zhi);
+  const seed = hash(`${date.key}:${animal.key}:${day.ganja}`);
+
+  const score = clamp(58 + relation.score * 2 + (seed % 13) - 6, 28, 97);
+  const tone = toneOf(score);
+
+  const moneyScore = clamp(score + ((seed >> 2) % 15) - 7, 25, 98);
+  const loveScore = clamp(score + ((seed >> 4) % 15) - 7, 25, 98);
+  const workScore = clamp(score + ((seed >> 6) % 15) - 7, 25, 98);
+  const healthScore = clamp(score + ((seed >> 8) % 15) - 7, 25, 98);
+
+  const summary = `${animal.fullName}의 오늘은 ${relation.label}입니다. ${
+    relation.type === "chung" || relation.type === "wonjin"
+      ? "흐름이 거슬리는 만큼 급하게 밀기보다 한 번 쉬어 가는 편이 좋아요."
+      : relation.type === "yukhap" || relation.type === "samhap"
+        ? "사람과 일이 자연스럽게 이어지는 흐름이라, 먼저 손 내미는 쪽이 이득이에요."
+        : "특별히 부딪히는 기운은 없어서, 평소 하던 리듬을 지키면 안정적입니다."
+  } 오늘 일진은 ${day.ganja}(${day.hanja})일이에요.`;
+
+  return {
+    animal,
+    date,
+    day,
+    relationLabel: relation.label,
+    relationType: relation.type,
+    score,
+    tone,
+    bandLabel: bandLabel(score),
+    headline: pick(HEADLINE[tone], seed),
+    summary,
+    money: { score: moneyScore, text: pick(MONEY[toneOf(moneyScore)], seed >> 1) },
+    love: { score: loveScore, text: pick(LOVE[toneOf(loveScore)], seed >> 3) },
+    work: { score: workScore, text: pick(WORK[toneOf(workScore)], seed >> 5) },
+    health: { score: healthScore, text: pick(HEALTH[toneOf(healthScore)], seed >> 7) },
+    lucky: {
+      color: pick(COLORS, seed >> 1),
+      number: (seed % 9) + 1,
+      hour: pick(HOURS, seed >> 2),
+      place: pick(PLACES, seed >> 3),
+    },
+    doThis: pick(DO[tone], seed),
+    avoidThis: pick(AVOID[tone], seed >> 4),
+  };
+}
+
+/** 오늘 12띠 전체 (점수 높은 순) */
+export function todaysZodiac(date = seoulToday()): ZodiacFortune[] {
+  return ZODIAC.map((animal) => zodiacFortune(animal, date)).sort((a, b) => b.score - a.score);
+}

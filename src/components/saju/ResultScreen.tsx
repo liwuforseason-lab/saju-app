@@ -110,7 +110,7 @@ export default function ResultScreen({ engine, result, onRestart }: Props) {
       <PillarsCard engine={engine} result={result} />
       <OhaengCard engine={engine} result={result} />
 
-      <AdSlot variant="result-top" />
+      <AdSlot variant="top" />
 
       <IlganCard engine={engine} result={result} />
       <FortuneCard result={result} />
@@ -124,15 +124,15 @@ export default function ResultScreen({ engine, result, onRestart }: Props) {
       <BoardCta engine={engine} result={result} />
       <ShareCard engine={engine} result={result} />
 
-      <AdSlot variant="result-bottom" />
+      <AdSlot variant="bottom" />
 
       <div className="signoff reveal">
         <picture>
-          <source srcSet="/assets/result-mascot.webp" type="image/webp" />
+          <source srcSet="/assets/dalbit/scholar-rabbit.webp" type="image/webp" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/assets/result-mascot.jpg"
-            alt="수정 구슬을 들여다보는 토끼 캐릭터"
+            src="/assets/dalbit/scholar-rabbit.jpg"
+            alt="달빛 서재의 옥토끼 도사"
             width={104}
             height={104}
             loading="lazy"

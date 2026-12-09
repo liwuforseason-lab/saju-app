@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const TABS = [
-  { href: "/", label: "홈", icon: "🏠" },
-  { href: "/board", label: "궁합보드", icon: "💞" },
+  { href: "/", label: "홈", icon: "☾" },
+  { href: "/saju", label: "사주", icon: "📜" },
+  { href: "/zodiac", label: "띠운세", icon: "🐰" },
   { href: "/today", label: "오늘운세", icon: "🔮" },
-  { href: "/my", label: "보관함", icon: "🎁" },
+  { href: "/board", label: "궁합", icon: "💞" },
 ];
 
 export default function BottomTabs() {

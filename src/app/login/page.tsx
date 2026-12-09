@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import KakaoLoginButton from "@/components/auth/KakaoLoginButton";
 import SiteFooter from "@/components/SiteFooter";
+import BrandMark from "@/components/site/BrandMark";
 import { isSupabaseConfigured, SUPABASE_SETUP_HINT } from "@/lib/env";
 import { getCurrentUser } from "@/lib/supabase/server";
 
@@ -45,10 +46,8 @@ export default async function LoginPage({
       <main className="page-shell">
         <header className="topbar">
           <Link className="brand" href="/">
-            <span className="brand__mark" aria-hidden="true">
-              ✦
-            </span>
-            <span className="brand__text">운세 한 스푼</span>
+            <BrandMark className="brand__mark" />
+            <span className="brand__text">달서당</span>
           </Link>
           <Link className="auth-chip" href="/">
             사주 보기

@@ -10,7 +10,7 @@ export default function IntroScreen({ onStart }: IntroScreenProps) {
   return (
     <section className="screen is-active" id="screen-intro" data-screen="intro">
       <div className="hero">
-        <p className="kicker">2026 병오년 · 만세력 사주</p>
+        <p className="kicker">만세력 사주 · 무료</p>
         <h1 className="hero__title">
           내 안의
           <br />
@@ -22,16 +22,16 @@ export default function IntroScreen({ onStart }: IntroScreenProps) {
           나만의 기운과 올해의 흐름을 알려드려요.
         </p>
 
-        <div className="hero__art">
+        <div className="hero__art hero__art--rabbit">
           <div className="hero__ring" />
           <picture>
-            <source srcSet="/assets/hero-mascot.webp" type="image/webp" />
+            <source srcSet="/assets/dalbit/scholar-rabbit.webp" type="image/webp" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/assets/hero-mascot.jpg"
-              alt="복주머니를 든 호랑이 도깨비 사주 캐릭터"
-              width={640}
-              height={640}
+              src="/assets/dalbit/scholar-rabbit.jpg"
+              alt="달빛 서재에서 붓을 든 옥토끼 도사"
+              width={720}
+              height={960}
               fetchPriority="high"
             />
           </picture>
@@ -83,11 +83,11 @@ export default function IntroScreen({ onStart }: IntroScreenProps) {
           </li>
         </ul>
 
-        <Link className="kid-wide-link" href="/#products" style={{ marginTop: 14 }}>
-          <span className="kid-wide-link__emoji" aria-hidden="true">🪙</span>
+        <Link className="kid-wide-link" href="/zodiac" style={{ marginTop: 14 }}>
+          <span className="kid-wide-link__emoji" aria-hidden="true">🐰</span>
           <span>
-            <b>심화 사주·신년운세·연애운 리포트</b>
-            <small>990원(1코인)부터 · 무료 미리보기 후 열기</small>
+            <b>내 띠로 보는 오늘의 운세</b>
+            <small>12띠 전체 · 매일 바뀌는 무료 운세</small>
           </span>
           <span aria-hidden="true">→</span>
         </Link>

@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import AdSlot from "@/components/ads/AdSlot";
 import AuthChip from "@/components/auth/AuthChip";
 import BottomTabs from "@/components/kid/BottomTabs";
-import CoinBadge from "@/components/kid/CoinBadge";
 import { useAuth } from "@/components/auth/useAuth";
 import SiteFooter from "@/components/SiteFooter";
+import BrandMark from "@/components/site/BrandMark";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 import BirthFields, { EMPTY_BIRTH, type BirthValue } from "./BirthFields";
 import HubMap from "./HubMap";
@@ -569,13 +569,10 @@ function BoardScreen() {
       <main className="page-shell page-shell--with-tabs">
         <header className="topbar">
           <Link className="brand" href="/">
-            <span className="brand__mark" aria-hidden="true">
-              ✦
-            </span>
-            <span className="brand__text">운세 한 스푼</span>
+            <BrandMark className="brand__mark" />
+            <span className="brand__text">달서당</span>
           </Link>
           <div className="topbar__right">
-            <CoinBadge />
             <AuthChip />
           </div>
         </header>
@@ -832,7 +829,7 @@ function BoardScreen() {
               </section>
             ) : null}
 
-            <AdSlot variant="result-bottom" />
+            <AdSlot variant="bottom" />
           </>
         )}
 

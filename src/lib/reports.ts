@@ -7,7 +7,7 @@
  */
 
 import type { Element, SajuEngine, SajuResult } from "./saju/types";
-import type { ReportType } from "./coins";
+import type { ReportType } from "./products";
 
 export interface ReportBlock {
   heading: string;
