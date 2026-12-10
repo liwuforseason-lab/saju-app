@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import AdSlot from "@/components/ads/AdSlot";
 import AuthChip from "@/components/auth/AuthChip";
 import BottomTabs from "@/components/kid/BottomTabs";
@@ -43,6 +43,8 @@ interface GuestOwner {
 
 function BoardScreen() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryString = searchParams?.toString() ?? "";
   const { configured, loading: authLoading, user } = useAuth();
   const { show } = useToast();
 
@@ -76,16 +78,28 @@ function BoardScreen() {
   const [promptSave, setPromptSave] = useState(false);
   const [inviteLoading, setInviteLoading] = useState(false);
 
-  /* ---------------------------------------------- 0) URL 쿼리 읽기(마운트 후) */
+  /* ---------------------------------------------- 0) URL 쿼리 읽기 */
+  // 탭으로 /board 에 다시 들어오면 이전에 열었던 보드 화면을 비우고 내 사주부터 시작합니다.
   useEffect(() => {
-    const query = window.location.search.replace(/^\?/, "");
-    setSearch(query);
-    const params = new URLSearchParams(query);
+    setSearch(queryString);
+    const params = new URLSearchParams(queryString);
     const id = params.get("b");
-    if (id) setBoardId(id);
-    const invite = params.get("invite");
-    if (invite && invite.trim()) setInviteSlug(invite.trim());
-  }, []);
+    const invite = params.get("invite")?.trim() || null;
+    setBoardId(id);
+    setInviteSlug(invite);
+
+    if (!id) {
+      setBoardTitle("");
+      setShareSlug(null);
+      setIsOwner(true);
+      setGuestOwner(null);
+      setGuestMode(false);
+      setPeople([]);
+      setJoinedName(null);
+      setJoinedBirth(null);
+      setBoardError(null);
+    }
+  }, [queryString]);
 
   /* ------------------------------------- 0-1) 초대 링크(slug) → 보드 열기 */
   useEffect(() => {
