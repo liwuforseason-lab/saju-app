@@ -115,6 +115,11 @@ export default async function MyPage() {
   const readingRows = (readings ?? []) as SajuReadingRow[];
   const boardRows = (boards ?? []) as BoardRow[];
   const profileById = new Map(profileRows.map((p) => [p.id, p]));
+  /** 계정이 '내 사주'로 기억하는 프로필 (사주 화면이 자동으로 채우는 그 사주) */
+  const myProfileId =
+    typeof (user.user_metadata as Record<string, unknown> | null)?.my_profile_id === "string"
+      ? ((user.user_metadata as Record<string, unknown>).my_profile_id as string)
+      : null;
 
   return (
     <>
@@ -162,7 +167,9 @@ export default async function MyPage() {
                   <b>{profile.name}</b>
                   <span>{birthLabel(profile)}</span>
                   <span className="profile-pill__rel">
-                    {RELATION_LABEL[profile.relation]}
+                    {profile.id === myProfileId
+                      ? "내 사주"
+                      : RELATION_LABEL[profile.relation]}
                   </span>
                   <form action={deleteProfile}>
                     <input type="hidden" name="id" value={profile.id} />

@@ -4,9 +4,16 @@ import Link from "next/link";
 
 interface IntroScreenProps {
   onStart: () => void;
+  /** 저장된 내 사주가 있으면 이름(없으면 빈 문자열) */
+  savedName?: string | null;
+  onViewSaved?: () => void;
 }
 
-export default function IntroScreen({ onStart }: IntroScreenProps) {
+export default function IntroScreen({
+  onStart,
+  savedName = null,
+  onViewSaved,
+}: IntroScreenProps) {
   return (
     <section className="screen is-active" id="screen-intro" data-screen="intro">
       <div className="hero">
@@ -42,8 +49,17 @@ export default function IntroScreen({ onStart }: IntroScreenProps) {
         <button className="btn btn--primary" type="button" id="startBtn" onClick={onStart}>
           내 사주 보러가기 <span className="btn__arrow">→</span>
         </button>
+
+        {onViewSaved ? (
+          <button className="btn btn--soft btn--full" type="button" onClick={onViewSaved}>
+            {savedName ? `${savedName} 님의 ` : ""}저장된 사주 바로 보기
+          </button>
+        ) : null}
+
         <p className="hero__note">
-          무료 · 30초 · 저장을 누르기 전엔 브라우저에서만 계산해요
+          {onViewSaved
+            ? "저장된 사주는 로그인한 계정에서 불러와요"
+            : "무료 · 30초 · 저장을 누르기 전엔 브라우저에서만 계산해요"}
         </p>
 
         <ul className="feature-row">

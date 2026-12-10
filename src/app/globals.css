@@ -1465,6 +1465,23 @@ a { color: inherit; }
   gap: 8px;
   margin: 0 0 16px;
 }
+/* 상단 액션의 카톡 공유는 한 줄을 꽉 채워 스크롤 없이 바로 누를 수 있게 */
+.result-actions .btn--kakao {
+  grid-column: 1 / -1;
+  font-weight: 700;
+}
+
+/* 저장된 내 사주로 채운 입력 칸 안내 */
+.hint--saved {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(198, 161, 91, .12);
+  border: 1px dashed rgba(198, 161, 91, .38);
+  color: #7A6A47;
+}
+.hint--order { margin: 10px 0 0; }
+.hint--order b { color: var(--ink-2); font-weight: 600; }
 .btn--line {
   color: var(--ink);
   background: rgba(255, 253, 248, .85);

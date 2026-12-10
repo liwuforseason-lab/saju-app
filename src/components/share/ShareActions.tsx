@@ -5,7 +5,7 @@ import {
   copyToClipboard,
   loadKakaoSdk,
   shareAnywhere,
-  type ShareOutcome,
+  SHARE_OUTCOME_TEXT,
 } from "@/lib/share";
 
 interface Props {
@@ -24,12 +24,7 @@ interface Props {
   className?: string;
 }
 
-const OUTCOME_TEXT: Record<ShareOutcome, string> = {
-  kakao: "카카오톡에서 보낼 친구를 골라 주세요.",
-  web: "공유 창을 열었어요. 보낼 앱을 골라 주세요.",
-  copied: "카카오 공유가 막혀 있어 링크를 복사했어요. 카톡에 붙여 넣어 주세요.",
-  failed: "공유하지 못했어요. 주소창의 링크를 복사해 주세요.",
-};
+const OUTCOME_TEXT = SHARE_OUTCOME_TEXT;
 
 export default function ShareActions({
   title,

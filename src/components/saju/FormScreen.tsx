@@ -12,6 +12,8 @@ interface FormScreenProps {
   onBack: () => void;
   error: string | null;
   busy: boolean;
+  /** 로그인한 계정에 저장된 '내 사주'가 있으면 이름(없으면 빈 문자열). */
+  savedName?: string | null;
 }
 
 function daysInMonth(year: number, month: number, lunar: boolean): number {
@@ -26,6 +28,7 @@ export default function FormScreen({
   onBack,
   error,
   busy,
+  savedName = null,
 }: FormScreenProps) {
   const { show } = useToast();
   const [hydrated, setHydrated] = useState(false);
@@ -101,11 +104,16 @@ export default function FormScreen({
           onSubmit();
         }}
       >
+        {savedName !== null ? (
+          <p className="hint hint--saved">
+            저장된 내 사주로 채워 뒀어요. 그대로 <b>사주 풀어보기</b>를 누르면 돼요.
+          </p>
+        ) : null}
+
         <div className="field">
           <label className="field__label" htmlFor="nameInput">
             이름 <span className="field__opt">선택</span>
-          </label>
-          <input
+          </label>          <input
             className="input"
             type="text"
             id="nameInput"

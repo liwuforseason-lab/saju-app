@@ -8,7 +8,8 @@ interface Props {
 }
 
 export default function PillarsCard({ engine, result }: Props) {
-  const order = ["year", "month", "day", "hour"] as const;
+  // 한국 만세력 표기: 왼쪽부터 시주 · 일주 · 월주 · 년주
+  const order = ["hour", "day", "month", "year"] as const;
 
   const hintParts = [
     `일간 ${result.dayGan}(${result.dayGanHanja}) · ${result.animal}띠`,
@@ -106,6 +107,10 @@ export default function PillarsCard({ engine, result }: Props) {
           );
         })}
       </div>
+
+      <p className="hint hint--order">
+        왼쪽부터 <b>시주 · 일주 · 월주 · 년주</b> 순서예요.
+      </p>
 
       <p className="hint">{hintParts.join(" · ")}</p>
     </article>

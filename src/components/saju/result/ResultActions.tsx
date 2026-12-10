@@ -3,8 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/useAuth";
+import { useMySaju } from "@/components/auth/useMySaju";
 import { useToast } from "@/components/ui/Toast";
 import { birthFromResult } from "@/lib/form";
+import { rememberPendingSaju, sameBirth } from "@/lib/my-saju";
+import { SHARE_OUTCOME_TEXT, shareAnywhere } from "@/lib/share";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 
 interface Props {
@@ -12,17 +15,32 @@ interface Props {
   result: SajuResult;
 }
 
+/** 로그인 화면으로 넘길 때 지금 주소를 그대로 돌려받기 위한 next */
+function currentPath(): string {
+  if (typeof window === "undefined") return "/saju";
+  return `${window.location.pathname}${window.location.search}`;
+}
+
 /**
- * 결과 화면의 저장/공유 액션.
- * - 로그인 전: 저장을 누르면 로그인 안내 패널을 열어 줍니다(강제 이동 없음).
- * - Supabase 미설정: 기능 준비 중 안내.
+ * 결과 화면 상단 액션.
+ * - [내 사주에 저장]: 로그인 전이면 방금 본 사주를 기억해 두고 로그인으로 안내,
+ *   로그인 후 돌아오면 그 사주가 계정에 자동 저장됩니다.
+ * - [카톡으로 공유]: 스크롤 없이 바로 카카오톡 공유 (SDK 실패 시 웹 공유/링크 복사)
  */
 export default function ResultActions({ engine, result }: Props) {
   const { configured, loading, user } = useAuth();
+  const { saju, save: saveToAccount } = useMySaju();
   const { show } = useToast();
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [promptOpen, setPromptOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
+
+  const birth = birthFromResult(result);
+  const savedBefore = sameBirth(saju, birth);
+  const saved = savedBefore || status === "saved";
+
+  const shareLink = () => `${window.location.origin}/saju?${engine.toShareParams(result)}`;
 
   const scrollToShare = () => {
     const target = document.getElementById("share-card");
@@ -32,7 +50,7 @@ export default function ResultActions({ engine, result }: Props) {
     }
   };
 
-  const save = async () => {
+  const save2 = async () => {
     setError(null);
 
     if (!configured) {
@@ -40,46 +58,56 @@ export default function ResultActions({ engine, result }: Props) {
       return;
     }
 
+    if (loading) return;
+
     if (!user) {
+      // 로그인하고 돌아오면 이 사주를 그대로 저장할 수 있게 기억해 둡니다.
+      rememberPendingSaju(birth);
       setPromptOpen(true);
       return;
     }
 
     setStatus("saving");
+    const outcome = await saveToAccount({
+      form: birth,
+      result,
+      summary: engine.summaryText(result),
+      withReading: true,
+    });
 
-    try {
-      const response = await fetch("/api/readings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          input: birthFromResult(result),
-          result,
-          summary: engine.summaryText(result),
-          title: result.input.name
-            ? `${result.input.name} 님의 사주`
-            : "나의 사주",
-        }),
-      });
-
-      if (!response.ok) {
-        const data = (await response.json().catch(() => null)) as
-          | { message?: string }
-          | null;
-        setError(data?.message ?? "저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
-        setStatus("idle");
-        return;
-      }
-
-      setStatus("saved");
-      show("내 사주에 저장했어요. 마이페이지에서 다시 볼 수 있어요.");
-    } catch {
-      setError("네트워크 문제로 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    if (!outcome.ok) {
+      setError(outcome.message ?? "저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
       setStatus("idle");
+      return;
+    }
+
+    setStatus("saved");
+    show("내 사주로 저장했어요. 다음부터는 입력 없이 바로 보여 드릴게요.");
+  };
+
+  const shareKakao = async () => {
+    if (sharing) return;
+    setSharing(true);
+    try {
+      const outcome = await shareAnywhere({
+        title: `${result.input.name ? `${result.input.name} 님의` : "나의"} 사주 — 달서당`,
+        description:
+          engine.summaryText(result).split("\n")[0]?.slice(0, 90) ?? "내 사주팔자 풀이",
+        link: shareLink(),
+        buttonTitle: "내 사주도 보기",
+      });
+      show(SHARE_OUTCOME_TEXT[outcome]);
+    } finally {
+      setSharing(false);
     }
   };
 
   const label =
-    status === "saving" ? "저장 중…" : status === "saved" ? "저장됨 ✓" : "내 사주에 저장";
+    status === "saving"
+      ? "저장 중…"
+      : saved
+        ? "저장됨 ✓"
+        : "내 사주에 저장";
 
   return (
     <>
@@ -87,8 +115,8 @@ export default function ResultActions({ engine, result }: Props) {
         <button
           className="btn btn--line btn--sm"
           type="button"
-          onClick={save}
-          disabled={status === "saving" || status === "saved" || loading}
+          onClick={() => void save2()}
+          disabled={status === "saving" || saved || loading}
         >
           {label}
         </button>
@@ -99,6 +127,15 @@ export default function ResultActions({ engine, result }: Props) {
         >
           공유하기
         </button>
+        <button
+          className="btn btn--kakao btn--sm"
+          type="button"
+          onClick={() => void shareKakao()}
+          disabled={sharing}
+        >
+          <span aria-hidden="true">💬</span>{" "}
+          {sharing ? "여는 중…" : "카톡으로 공유"}
+        </button>
       </div>
 
       {error ? (
@@ -107,7 +144,7 @@ export default function ResultActions({ engine, result }: Props) {
         </p>
       ) : null}
 
-      {promptOpen && status !== "saved" ? (
+      {promptOpen && !saved ? (
         <div className="save-panel">
           {!configured ? (
             <>
@@ -129,13 +166,15 @@ export default function ResultActions({ engine, result }: Props) {
             </>
           ) : (
             <>
-              <strong>카카오로 로그인하면 이 사주를 저장할 수 있어요</strong>
+              <strong>카카오로 로그인하면 이 사주를 그대로 저장해요</strong>
               <p style={{ margin: "6px 0 0" }}>
-                저장한 사주는 마이페이지에서 다시 열고, 지인 사주도 함께 보관할 수
-                있어요.
+                로그인하고 돌아오면 방금 본 사주가 내 계정에 자동으로 저장돼요. 다음부터는
+                생년월일을 넣지 않아도 바로 볼 수 있어요.
               </p>
               <div className="save-panel__row">
-                <Link href="/login?next=/">카카오로 로그인 →</Link>
+                <Link href={`/login?next=${encodeURIComponent(currentPath())}`}>
+                  카카오로 로그인 →
+                </Link>
                 <button
                   type="button"
                   className="link"
@@ -149,10 +188,11 @@ export default function ResultActions({ engine, result }: Props) {
         </div>
       ) : null}
 
-      {status === "saved" ? (
+      {saved ? (
         <div className="save-panel">
           <span className="save-ok">
-            <span aria-hidden="true">✓</span> 내 사주에 저장했어요
+            <span aria-hidden="true">✓</span>{" "}
+            {status === "saved" ? "내 사주로 저장했어요" : "내 사주로 저장되어 있어요"}
           </span>
           <div className="save-panel__row">
             <Link href="/my">마이페이지에서 보기 →</Link>

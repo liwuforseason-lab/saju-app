@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import AdSlot from "@/components/ads/AdSlot";
+import { useMySaju } from "@/components/auth/useMySaju";
 import BirthFields, { EMPTY_BIRTH, type BirthValue } from "@/components/board/BirthFields";
 import BottomTabs from "@/components/kid/BottomTabs";
 import SiteFooter from "@/components/SiteFooter";
@@ -41,6 +42,28 @@ export default function TodayScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+
+  // 로그인한 계정에 저장된 내 사주가 있으면 생년월일을 미리 채워 둡니다.
+  const { saju: mySaju, loading: mySajuLoading } = useMySaju();
+  const prefilled = useRef(false);
+  const [filledFromSaved, setFilledFromSaved] = useState(false);
+
+  useEffect(() => {
+    if (prefilled.current || mySajuLoading) return;
+    prefilled.current = true;
+    if (!mySaju) return;
+    setName(mySaju.name);
+    setBirth({
+      gender: mySaju.gender,
+      calendar: mySaju.calendar,
+      leap: mySaju.leap,
+      year: mySaju.year,
+      month: mySaju.month,
+      day: mySaju.day,
+      timeIndex: mySaju.timeIndex,
+    });
+    setFilledFromSaved(true);
+  }, [mySaju, mySajuLoading]);
 
   useEffect(() => {
     void import("@/lib/saju").then((module) => setEngine(module.Saju));
@@ -123,6 +146,12 @@ export default function TodayScreen() {
               onChange={(patch) => setBirth((prev) => ({ ...prev, ...patch }))}
               idPrefix="today"
             />
+            {filledFromSaved ? (
+              <p className="hint hint--saved">
+                저장된 내 사주로 채워 뒀어요. 그대로 눌러도 되고, 다른 사람 사주를 볼 땐
+                고쳐서 눌러 주세요.
+              </p>
+            ) : null}
             {error ? (
               <p className="form__error" role="alert">
                 {error}

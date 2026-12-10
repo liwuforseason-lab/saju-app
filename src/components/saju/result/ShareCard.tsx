@@ -16,7 +16,7 @@ export default function ShareCard({ engine, result }: Props) {
   const oneLine = summary.split("\n")[0]?.slice(0, 90) ?? "내 사주팔자 풀이";
 
   const shareUrl = () =>
-    `${window.location.origin}/?${engine.toShareParams(result)}`;
+    `${window.location.origin}/saju?${engine.toShareParams(result)}`;
 
   return (
     <article className="card card--share reveal" id="share-card">

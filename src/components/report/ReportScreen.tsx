@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import AdSlot from "@/components/ads/AdSlot";
+import { useMySaju } from "@/components/auth/useMySaju";
 import BirthFields, { EMPTY_BIRTH, type BirthValue } from "@/components/board/BirthFields";
 import BottomTabs from "@/components/kid/BottomTabs";
 import SiteFooter from "@/components/SiteFooter";
@@ -55,6 +56,11 @@ export default function ReportScreen({ type }: Props) {
   const [paramsReady, setParamsReady] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
 
+  // 로그인한 계정에 저장된 내 사주로 입력 칸을 채워 둡니다(주소·지난 입력이 없을 때).
+  const { saju: mySaju, loading: mySajuLoading } = useMySaju();
+  const savedFilled = useRef(false);
+  const [filledFromSaved, setFilledFromSaved] = useState(false);
+
   useEffect(() => {
     void import("@/lib/saju").then((module) => setEngine(module.Saju));
   }, []);
@@ -85,6 +91,26 @@ export default function ReportScreen({ type }: Props) {
       setParamsReady(true);
     }
   }, [search]);
+
+  // 저장된 내 사주로 입력 칸 채우기 (주소로 온 사주·지난 입력이 없을 때만)
+  useEffect(() => {
+    if (savedFilled.current || mySajuLoading || !paramsReady) return;
+    savedFilled.current = true;
+    if (!mySaju || draftRestored) return;
+    const params = new URLSearchParams(search?.toString() ?? "");
+    if (params.get("y")) return;
+    setName(mySaju.name);
+    setBirth({
+      gender: mySaju.gender,
+      calendar: mySaju.calendar,
+      leap: mySaju.leap,
+      year: mySaju.year,
+      month: mySaju.month,
+      day: mySaju.day,
+      timeIndex: mySaju.timeIndex,
+    });
+    setFilledFromSaved(true);
+  }, [mySaju, mySajuLoading, paramsReady, draftRestored, search]);
 
   const compute = useCallback(async () => {
     if (!engine) return;
@@ -219,6 +245,13 @@ export default function ReportScreen({ type }: Props) {
               onChange={(patch) => setBirth((prev) => ({ ...prev, ...patch }))}
               idPrefix="me"
             />
+
+            {filledFromSaved ? (
+              <p className="hint hint--saved">
+                저장된 내 사주로 채워 뒀어요. 그대로 풀이를 봐도 되고, 다른 사람 사주는
+                고쳐서 볼 수 있어요.
+              </p>
+            ) : null}
 
             {draftRestored ? (
               <p className="hint">

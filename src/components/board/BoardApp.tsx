@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import AdSlot from "@/components/ads/AdSlot";
 import AuthChip from "@/components/auth/AuthChip";
 import BottomTabs from "@/components/kid/BottomTabs";
 import { useAuth } from "@/components/auth/useAuth";
+import { useMySaju } from "@/components/auth/useMySaju";
 import SiteFooter from "@/components/SiteFooter";
 import BrandMark from "@/components/site/BrandMark";
 import ShareActions from "@/components/share/ShareActions";
@@ -69,6 +70,10 @@ function BoardScreen() {
   const [setupName, setSetupName] = useState("");
   const [setupBirth, setSetupBirth] = useState<BirthValue>(EMPTY_BIRTH);
   const [setupError, setSetupError] = useState<string | null>(null);
+
+  // 로그인한 계정에 저장된 내 사주가 있으면 '내 사주부터' 칸을 채워 둡니다.
+  const { saju: mySaju, loading: mySajuLoading } = useMySaju();
+  const prefilledSetup = useRef(false);
 
   const [addName, setAddName] = useState("");
   const [addRelation, setAddRelation] = useState<BoardRelation>("friend");
@@ -201,7 +206,26 @@ function BoardScreen() {
     };
   }, [search]);
 
-  /* ------------------------------------------------- 2) 저장된 보드 불러오기 */
+  /* -------------------------------------- 1-1) 저장된 내 사주로 빈 칸 채우기 */
+  useEffect(() => {
+    if (prefilledSetup.current || mySajuLoading || search === null) return;
+    prefilledSetup.current = true;
+    if (!mySaju) return;
+    // 주소로 들어온 사주가 있으면 그쪽이 우선입니다.
+    if (search && formFromSearchParams(new URLSearchParams(search))) return;
+    setSetupName(mySaju.name);
+    setSetupBirth({
+      gender: mySaju.gender,
+      calendar: mySaju.calendar,
+      leap: mySaju.leap,
+      year: mySaju.year,
+      month: mySaju.month,
+      day: mySaju.day,
+      timeIndex: mySaju.timeIndex,
+    });
+  }, [mySaju, mySajuLoading, search]);
+
+  /* ------------------------------------------- 2) 저장된 보드 불러오기 */
   useEffect(() => {
     if (!boardId) return;
     let alive = true;
@@ -856,6 +880,12 @@ function BoardScreen() {
             </div>
 
             <BirthFields value={setupBirth} onChange={(patch) => setSetupBirth((prev) => ({ ...prev, ...patch }))} idPrefix="setup" />
+
+            {prefilledSetup.current && mySaju ? (
+              <p className="hint hint--saved">
+                저장된 내 사주로 채워 뒀어요. 그대로 보드를 열어도 돼요.
+              </p>
+            ) : null}
 
             {setupError ? (
               <p className="form__error" role="alert">

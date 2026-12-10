@@ -158,6 +158,14 @@ export async function copyToClipboard(text: string): Promise<boolean> {
 
 export type ShareOutcome = "kakao" | "web" | "copied" | "failed";
 
+/** 공유 결과를 사용자에게 알리는 문구 */
+export const SHARE_OUTCOME_TEXT: Record<ShareOutcome, string> = {
+  kakao: "카카오톡에서 보낼 친구를 골라 주세요.",
+  web: "공유 창을 열었어요. 보낼 앱을 골라 주세요.",
+  copied: "카카오 공유가 막혀 있어 링크를 복사했어요. 카톡에 붙여 넣어 주세요.",
+  failed: "공유하지 못했어요. 주소창의 링크를 복사해 주세요.",
+};
+
 /**
  * 카카오톡 → 웹 공유 → 링크 복사 순서로 시도합니다.
  * 버튼 하나로 어디서든 "바로 공유"가 되도록 하는 공통 동선입니다.
