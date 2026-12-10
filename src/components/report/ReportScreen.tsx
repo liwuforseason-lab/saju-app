@@ -53,6 +53,7 @@ export default function ReportScreen({ type }: Props) {
   const [message, setMessage] = useState<string | null>(null);
   const autoRan = useRef(false);
   const [paramsReady, setParamsReady] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
 
   useEffect(() => {
     void import("@/lib/saju").then((module) => setEngine(module.Saju));
@@ -73,7 +74,10 @@ export default function ReportScreen({ type }: Props) {
       const raw = window.localStorage.getItem("saju-report-form");
       if (!raw) return;
       const saved = JSON.parse(raw) as { name?: string; birth?: BirthValue };
-      if (saved?.birth) setBirth({ ...EMPTY_BIRTH, ...saved.birth });
+      if (saved?.birth) {
+        setBirth({ ...EMPTY_BIRTH, ...saved.birth });
+        setDraftRestored(true);
+      }
       if (saved?.name) setName(saved.name);
     } catch {
       /* 저장된 값이 없으면 기본값을 씁니다. */
@@ -215,6 +219,28 @@ export default function ReportScreen({ type }: Props) {
               onChange={(patch) => setBirth((prev) => ({ ...prev, ...patch }))}
               idPrefix="me"
             />
+
+            {draftRestored ? (
+              <p className="hint">
+                이 브라우저에 저장해 둔 지난 입력이에요.{" "}
+                <button
+                  className="link"
+                  type="button"
+                  onClick={() => {
+                    try {
+                      window.localStorage.removeItem("saju-report-form");
+                    } catch {
+                      /* 저장소를 쓸 수 없으면 넘어갑니다. */
+                    }
+                    setBirth({ ...EMPTY_BIRTH });
+                    setName("");
+                    setDraftRestored(false);
+                  }}
+                >
+                  지우기
+                </button>
+              </p>
+            ) : null}
 
             {type === "gunghap" ? (
               <div className="report-partner">

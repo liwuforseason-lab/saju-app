@@ -783,7 +783,7 @@ function BoardScreen() {
           <p className="kicker">궁합 줄세우기</p>
           <h1>{displayTitle}</h1>
           <p>
-            {viewerIsOwner
+            {viewerIsOwner || boardError
               ? "내 사주를 가운데 두고 친구·연인·최애와의 궁합을 점수 순으로 줄 세워요. 초대 링크를 보내면 친구가 직접 자기 점수를 확인할 수 있어요."
               : "친구의 사주를 가운데 두고, 내 궁합이 몇 위인지 확인해 보세요."}
           </p>
@@ -929,12 +929,7 @@ function BoardScreen() {
                   저장됨 · 초대 링크를 받은 친구는 자기 닉네임과 생년월일을 넣어 순위에
                   참여할 수 있어요.
                 </p>
-              ) : (
-                <p className="board-saved-note">
-                  친구의 보드예요. 아래에서 내 생년월일을 넣으면 내 궁합 순위를 바로
-                  확인할 수 있어요.
-                </p>
-              )}
+              ) : null}
 
               {promptSave ? (
                 <div className="save-panel">

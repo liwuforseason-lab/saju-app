@@ -108,6 +108,7 @@ function hasBatchim(word: string): boolean {
 const josaEun = (word: string) => (hasBatchim(word) ? "은" : "는");
 const josaIga = (word: string) => (hasBatchim(word) ? "이" : "가");
 const josaWa = (word: string) => (hasBatchim(word) ? "과" : "와");
+const josaEul = (word: string) => (hasBatchim(word) ? "을" : "를");
 
 function pick<T>(list: T[], seed: number, offset = 0): T {
   return list[(seed + offset) % list.length];
@@ -459,7 +460,7 @@ export function buildNewYearReport(
       ],
       bullets: [
         `커리어 지수 ${result.fortune.work.score}점 · ${result.fortune.work.band.label}`,
-        `강한 기운 ${o.strongest}을 살리는 분야: ${ELEMENT_JOBS[o.strongest as Element].slice(0, 3).join(", ")}`,
+        `강한 기운 ${o.strongest}${josaEul(o.strongest)} 살리는 분야: ${ELEMENT_JOBS[o.strongest as Element].slice(0, 3).join(", ")}`,
         `힘이 실리는 달 · ${best[0].month}월 (이사·이직·계약 상담은 이 달에)`,
       ],
     },

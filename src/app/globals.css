@@ -1786,6 +1786,12 @@ a { color: inherit; }
 
 /* --------------------------------------------------------- 보드 컨트롤 */
 .board-hub { padding-bottom: 18px; }
+.board-invited {
+  border-color: rgba(198, 161, 91, .55);
+  background:
+    linear-gradient(180deg, rgba(250, 244, 231, .96), rgba(255, 253, 248, .96));
+}
+.board-invited .board-saved-note { text-align: left; margin-top: 6px; }
 .board-share { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
 .board-save {
   margin-top: 12px;
