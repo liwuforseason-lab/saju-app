@@ -156,7 +156,7 @@ function ohaengLine(engine: SajuEngine, result: SajuResult): string {
   const weakest = engine.ELEM_INFO[o.weakest];
   const missing = o.missing.length
     ? `사주 안에 ${o.missing.join("·")} 기운이 아예 없어요.`
-    : `가장 약한 기운은 ${o.weakest}(${weakest.hanja})이에요.`;
+    : `가장 약한 기운은 ${o.weakest}(${weakest.hanja}) 기운이에요.`;
   const formatPercent = (value: number) =>
     Number.isInteger(value)
       ? `${value}%`
