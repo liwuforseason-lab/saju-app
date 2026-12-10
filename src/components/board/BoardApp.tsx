@@ -799,7 +799,8 @@ function BoardScreen() {
             </p>
             <p>{boardError}</p>
             <p>
-              <Link href="/board">내 보드 새로 만들기 →</Link>
+              {/* 같은 화면 안에서 이동하면 이전 보드 상태가 남으므로 새로 열어 줍니다. */}
+              <a href="/board">내 보드 새로 만들기 →</a>
             </p>
           </div>
         ) : null}
@@ -870,7 +871,7 @@ function BoardScreen() {
                   보드이고, 내 사주는 아래에서 직접 넣습니다.
                 </p>
                 <p className="board-saved-note">
-                  내 보드를 따로 만들고 싶으면 <Link href="/board">내 궁합 보드 시작하기 →</Link>
+                  내 보드를 따로 만들고 싶으면 <a href="/board">내 궁합 보드 시작하기 →</a>
                 </p>
               </section>
             ) : null}
@@ -1053,9 +1054,9 @@ function BoardScreen() {
                   <strong>{joinedPerson.score}점</strong> · {joinedPerson.tag}. 이 보드에서{" "}
                   <strong>{joinedRank}위</strong>예요.
                 </p>
-                <Link className="btn btn--primary btn--full" href={myBoardHref}>
+                <a className="btn btn--primary btn--full" href={myBoardHref}>
                   내 궁합 보드도 만들기 <span className="btn__arrow">→</span>
-                </Link>
+                </a>
               </section>
             ) : null}
 
@@ -1073,7 +1074,7 @@ function BoardScreen() {
               />
               {!viewerIsOwner ? (
                 <p className="hint" style={{ marginTop: 10 }}>
-                  친구의 보드예요. <Link href={myBoardHref}>내 궁합 보드도 만들기 →</Link>
+                  친구의 보드예요. <a href={myBoardHref}>내 궁합 보드도 만들기 →</a>
                 </p>
               ) : null}
             </section>
