@@ -635,6 +635,8 @@ function BoardScreen() {
   };
 
   /* ---------------------------------------------------------------- 렌더 */
+  /** 마운트 후 URL 쿼리를 읽기 전에는 보드 종류를 알 수 없어 아무것도 그리지 않습니다. */
+  const routeReady = search !== null;
   const emptyBoard = !owner || !me;
   const displayTitle =
     boardTitle ||
@@ -710,7 +712,7 @@ function BoardScreen() {
           </section>
         ) : null}
 
-        {emptyBoard && !inviteLoading && !(inviteSlug && boardError) ? (
+        {routeReady && emptyBoard && !inviteLoading && !(inviteSlug && boardError) ? (
           <section className="card board-setup">
             <div className="card__head">
               <h3>내 사주부터 알려주세요</h3>
@@ -752,7 +754,7 @@ function BoardScreen() {
               서버(Supabase)에 보관되고 초대 링크로 친구와 함께 볼 수 있어요.
             </p>
           </section>
-        ) : emptyBoard ? null : (
+        ) : emptyBoard || !routeReady ? null : (
           <>
             <section className="card board-hub">
               <div className="card__head">
