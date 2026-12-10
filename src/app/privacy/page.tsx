@@ -4,7 +4,7 @@ import BottomTabs from "@/components/kid/BottomTabs";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
 import { BRAND } from "@/lib/brand";
-import { BUSINESS_INFO } from "@/lib/env";
+import { CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "개인정보처리방침",
@@ -24,7 +24,8 @@ export default function PrivacyPage() {
           <p className="legal__meta">시행일: 2026년 12월 9일</p>
 
           <p>
-            {BUSINESS_INFO.name}(이하 “운영자”)은 “{BRAND.name}”(이하 “서비스”)을 운영하며
+            {OPERATOR_NAME}(이하 “운영자”)은 “{BRAND.name}”(이하 “서비스”)을
+            운영하며
             이용자의 개인정보를 소중히 다룹니다. 본 방침은 어떤 정보를 어떤 목적으로
             처리하고, 얼마나 보관하며, 이용자가 어떤 권리를 갖는지 안내합니다.
           </p>
@@ -141,12 +142,9 @@ export default function PrivacyPage() {
 
           <h2>9. 문의처</h2>
           <p>
-            개인정보 관련 문의: {BUSINESS_INFO.contact}
+            개인정보 관련 문의: {CONTACT_EMAIL}
             <br />
-            상호 {BUSINESS_INFO.name} · 대표 {BUSINESS_INFO.owner} · 사업자등록번호{" "}
-            {BUSINESS_INFO.number}
-            <br />
-            주소: {BUSINESS_INFO.address}
+            운영: {OPERATOR_NAME}
           </p>
           <p>
             <Link href="/terms">이용약관 보기</Link>

@@ -3,7 +3,7 @@ import BottomTabs from "@/components/kid/BottomTabs";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
 import { BRAND } from "@/lib/brand";
-import { BUSINESS_INFO } from "@/lib/env";
+import { CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "이용약관",
@@ -24,7 +24,7 @@ export default function TermsPage() {
 
           <h2>제1조 (목적)</h2>
           <p>
-            본 약관은 {BUSINESS_INFO.name}(이하 “운영자”)이 운영하는 “{BRAND.name}”(이하
+            본 약관은 {OPERATOR_NAME}(이하 “운영자”)이 운영하는 “{BRAND.name}”(이하
             “서비스”)의 이용과 관련하여 운영자와 이용자 사이의 권리·의무와 책임 사항을
             정하는 것을 목적으로 합니다.
           </p>
@@ -90,12 +90,9 @@ export default function TermsPage() {
 
           <h2>제9조 (문의)</h2>
           <p>
-            서비스 이용 문의: {BUSINESS_INFO.contact}
+            서비스 이용 문의: {CONTACT_EMAIL}
             <br />
-            상호 {BUSINESS_INFO.name} · 대표 {BUSINESS_INFO.owner} · 사업자등록번호{" "}
-            {BUSINESS_INFO.number}
-            <br />
-            주소: {BUSINESS_INFO.address}
+            운영: {OPERATOR_NAME}
           </p>
 
           <h2>부칙</h2>

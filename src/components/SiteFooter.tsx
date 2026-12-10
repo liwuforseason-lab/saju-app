@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { BRAND, NAV } from "@/lib/brand";
-import { BUSINESS_INFO } from "@/lib/env";
 import BrandMark from "@/components/site/BrandMark";
 
-/** 모든 화면 아래에 붙는 공용 푸터 (광고·제휴 고지 + 운영자 정보) */
+/** 모든 화면 아래에 붙는 공용 푸터 (브랜드·링크·광고·제휴 고지) */
 export default function SiteFooter() {
   return (
     <footer className="site-foot">
@@ -26,19 +25,12 @@ export default function SiteFooter() {
       </nav>
 
       <p className="site-foot__note">
+        재미로 보는 무료 사주·운세 서비스입니다.
+        <br />
         이 사이트는 쿠팡 파트너스 활동의 일환으로 일정액의 수수료를 제공받습니다.
         <br />
         일부 페이지에는 구글 애드센스 광고가 게재됩니다.
       </p>
-
-      <div className="site-foot__biz">
-        <p>
-          상호 {BUSINESS_INFO.name} · 대표 {BUSINESS_INFO.owner}
-        </p>
-        <p>사업자등록번호 {BUSINESS_INFO.number}</p>
-        <p>{BUSINESS_INFO.address}</p>
-        <p>문의 {BUSINESS_INFO.contact}</p>
-      </div>
 
       <p className="site-foot__note">
         운세 콘텐츠는 재미와 참고를 위한 것이며, 의료·법률·투자 판단의 근거가 되지

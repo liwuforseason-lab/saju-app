@@ -39,20 +39,12 @@ export const isAdsenseReady = Boolean(ADSENSE_CLIENT);
 export const COUPANG_PARTNER_ID =
   read(process.env.NEXT_PUBLIC_COUPANG_PARTNER_ID) || "AF6829761";
 
-export const CONTACT_EMAIL = read(process.env.NEXT_PUBLIC_CONTACT_EMAIL);
+/** 운영 문의 메일 (약관·개인정보처리방침 표시용) */
+export const CONTACT_EMAIL =
+  read(process.env.NEXT_PUBLIC_CONTACT_EMAIL) || "liwu.for.season@gmail.com";
 
-/** 사이트 운영자 정보(푸터·약관 표시용) */
-export const BUSINESS_INFO = {
-  name: read(process.env.NEXT_PUBLIC_BUSINESS_NAME) || "리우네계절 사진관",
-  owner: read(process.env.NEXT_PUBLIC_BUSINESS_OWNER) || "문무아",
-  number: read(process.env.NEXT_PUBLIC_BUSINESS_NUMBER) || "111-41-69530",
-  address:
-    read(process.env.NEXT_PUBLIC_BUSINESS_ADDRESS) ||
-    "경기도 성남시 수정구 수정로 95 1층",
-  contact:
-    read(process.env.NEXT_PUBLIC_CONTACT_EMAIL) ||
-    "liwu.for.season@gmail.com",
-};
+/** 약관·방침에 표시하는 운영 주체 이름 */
+export const OPERATOR_NAME = "달서당 운영팀";
 
 /** Supabase URL·anon key 가 모두 있을 때만 로그인/저장 기능을 켭니다. */
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
