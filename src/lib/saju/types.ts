@@ -96,6 +96,8 @@ export interface YearFortune {
   band: Band;
   text: string;
   zhiNote: string;
+  /** 그 해의 간지 성격을 짚어 주는 한 줄 */
+  yearNote?: string;
 }
 
 export interface TodayFortune {
@@ -142,7 +144,12 @@ export interface SajuResult {
   dayZhi: string;
   dayGanHanja: string;
   dayZhiHanja: string;
+  /** 태어난 해의 지지(년지) 기준 띠 — 예: "용" */
   animal: string;
+  /** animal 과 같은 값(년지 기준). 읽는 사람이 헷갈리지 않도록 명시적으로도 전달합니다. */
+  yearAnimal?: string;
+  /** 일지 기준 띠(참고용) */
+  dayAnimal?: string;
   ohaeng: Ohaeng;
   ilgan: IlganInfo;
   sipsinCounts: Record<string, number>;
@@ -196,6 +203,8 @@ export interface SajuEngine {
   COUPANG_PARTNER_ID: string;
   COUPANG_LINK_MAP: Record<string, string>;
   computeSaju(input: SajuInput): SajuResult;
+  /** 한국 시간(Asia/Seoul) 기준 오늘 연·월·일 */
+  seoulYmd(base?: Date): { year: number; month: number; day: number };
   compatibility(a: SajuResult, b: SajuResult): Compatibility;
   summaryText(result: SajuResult): string;
   toShareParams(result: SajuResult): string;

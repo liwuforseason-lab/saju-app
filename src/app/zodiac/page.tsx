@@ -6,7 +6,12 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
 import { seoulToday, todaysZodiac } from "@/lib/zodiac";
 
-export const revalidate = 1800;
+/**
+ * 띠별 목록은 '한국 시간 오늘'의 일진으로 계산합니다.
+ * ISR 캐시(30분)를 쓰면 자정을 넘긴 사본이 남아 날짜·점수가 엇갈리므로
+ * 요청마다 그리게 했습니다.
+ */
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "띠별 운세 — 오늘의 12띠 운세·재물운·애정운",
@@ -72,8 +77,10 @@ export default function ZodiacPage() {
         <section className="prose-card">
           <h2>띠별 운세는 이렇게 봅니다</h2>
           <p>
-            띠는 태어난 해의 지지(地支)를 열두 동물로 나타낸 것이에요. 쥐·소·호랑이·토끼·용·뱀·말·양·원숭이·닭·개·돼지가 열두 해를 돌아가며
-            반복되고, 같은 띠라도 태어난 달·날·시에 따라 사주는 전혀 달라집니다.
+            띠는 태어난 해의 지지(地支)를 열두 동물로 나타낸 것이에요. 다만 사주에서는 한 해가
+            1월 1일이 아니라 <b>입춘(2월 4일경)</b>에 바뀌므로, 1~2월 초에 태어났다면 앞 해의
+            띠로 볼 수 있어요. 쥐·소·호랑이·토끼·용·뱀·말·양·원숭이·닭·개·돼지가 열두 해를
+            돌아가며 반복되고, 같은 띠라도 태어난 달·날·시에 따라 사주는 전혀 달라집니다.
           </p>
           <p>
             달서당의 띠별 운세는 그날의 일진(일주)과 내 띠의 지지가 만나는 관계를 봅니다.

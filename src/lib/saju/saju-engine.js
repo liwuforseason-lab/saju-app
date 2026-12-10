@@ -45,6 +45,34 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
 
   var ELEMS = ['목', '화', '토', '금', '수'];
 
+  // 절기 이름을 한국어로 통일합니다. (라이브러리는 한자, 일부는 간체자를 돌려줍니다)
+  var JIEQI_KO = {
+    '立春': '입춘', '雨水': '우수', '驚蟄': '경칩', '惊蛰': '경칩', '春分': '춘분',
+    '清明': '청명', '穀雨': '곡우', '谷雨': '곡우', '立夏': '입하', '小滿': '소만',
+    '小满': '소만', '芒種': '망종', '芒种': '망종', '夏至': '하지', '小暑': '소서',
+    '大暑': '대서', '立秋': '입추', '處暑': '처서', '处暑': '처서', '白露': '백로',
+    '秋分': '추분', '寒露': '한로', '霜降': '상강', '立冬': '입동', '小雪': '소설',
+    '大雪': '대설', '冬至': '동지', '小寒': '소한', '大寒': '대한'
+  };
+
+  function jieqiKo(name) {
+    return JIEQI_KO[name] || name;
+  }
+
+  /** 절입 시각(라이브러리 기준 UTC+8)을 한국 시간(UTC+9) 날짜로 바꿉니다. */
+  function kstYmd(solarObj) {
+    try {
+      var dt = new Date(Date.UTC(
+        solarObj.getYear(), solarObj.getMonth() - 1, solarObj.getDay(),
+        solarObj.getHour(), solarObj.getMinute()
+      ));
+      dt.setUTCHours(dt.getUTCHours() + 1);
+      return dt.getUTCFullYear() + '-' + pad2(dt.getUTCMonth() + 1) + '-' + pad2(dt.getUTCDate());
+    } catch (e) {
+      return solarObj.toYmd();
+    }
+  }
+
   var ELEM_INFO = {
     목: {
       hanja: '木', color: '#3F9463', soft: '#DDEEE1', icon: '🌿',
@@ -290,6 +318,28 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
    * ================================================================ */
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
+  /**
+   * 기기·서버 시간대와 무관하게 '한국 시간(Asia/Seoul) 오늘'을 구합니다.
+   * 오늘운세·띠별 운세·사주 결과가 모두 같은 날짜를 쓰도록 이 한 곳에서 계산합니다.
+   */
+  function seoulYmd(base) {
+    var d = base || new Date();
+    try {
+      var parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(d);
+      var pick = function (type) {
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i].type === type) return parts[i].value;
+        }
+        return '';
+      };
+      return { year: Number(pick('year')), month: Number(pick('month')), day: Number(pick('day')) };
+    } catch (e) {
+      return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() };
+    }
+  }
+
   function hashSeed(str) {
     var h = 2166136261;
     for (var i = 0; i < str.length; i++) {
@@ -403,15 +453,36 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
 
     var hasTime = typeof input.timeIndex === 'number' && input.timeIndex >= 0 && input.timeIndex <= 11;
     var hour = hasTime ? TIME_MID_HOUR[input.timeIndex] : 12;
+    var hourH = Math.floor(hour);
+    var hourM = Math.round((hour % 1) * 60);
 
-    var solar = global.Solar.fromYmdHms(solarY, solarM, solarD, Math.floor(hour), Math.round((hour % 1) * 60), 0);
+    var solar = global.Solar.fromYmdHms(solarY, solarM, solarD, hourH, hourM, 0);
     var lunarObj = solar.getLunar();
     var ec = lunarObj.getEightChar();
     ec.setSect(2); // 일주는 00:00 기준으로 바뀐다.
 
+    /*
+     * 년주·월주는 '절입 시각'과 비교해 정해집니다. 만세력 라이브러리(lunar-javascript)는
+     * 중국 표준시(UTC+8) 기준으로 절입 시각을 계산하므로, 한국 표준시(UTC+9)로 넣은
+     * 출생 시각과 1시간 차이가 생깁니다. 절입 시각 앞뒤 1시간 안에 태어난 경우 년주·월주가
+     * 한 칸 어긋날 수 있어, 년주·월주만 라이브러리 기준시로 1시간 당겨 계산합니다.
+     * (일주·시주는 한국 날짜·시각 기준 그대로 계산합니다)
+     */
+    var shiftY = solarY, shiftM = solarM, shiftD = solarD, shiftH = hourH - 1, shiftMin = hourM;
+    if (shiftH < 0) {
+      shiftH += 24;
+      var prevDay = new Date(Date.UTC(solarY, solarM - 1, solarD));
+      prevDay.setUTCDate(prevDay.getUTCDate() - 1);
+      shiftY = prevDay.getUTCFullYear();
+      shiftM = prevDay.getUTCMonth() + 1;
+      shiftD = prevDay.getUTCDate();
+    }
+    var solarShift = global.Solar.fromYmdHms(shiftY, shiftM, shiftD, shiftH, shiftMin, 0);
+    var ecYM = solarShift.getLunar().getEightChar();
+
     var raw = {
-      year: ec.getYear(),
-      month: ec.getMonth(),
+      year: ecYM.getYear(),
+      month: ecYM.getMonth(),
       day: ec.getDay(),
       time: hasTime ? ec.getTime() : null
     };
@@ -459,14 +530,13 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
       if (p.zhiYang) yang++; else yin++;
     });
     var total = yin + yang;
+    // 오행 백분율: '개수별'로 계산해 같은 개수는 항상 같은 비율이 되게 합니다.
+    // (예전에는 남는 %를 가장 강한 오행 하나에 몰아줘 화 3개 36% · 토 3개 38%처럼 갈렸습니다)
+    // 비율 = 개수 ÷ 글자 수 × 100, 소수 둘째 자리에서 반올림.
     var percent = {};
-    ELEMS.forEach(function (e) { percent[e] = Math.round((counts[e] / total) * 100); });
-    // 반올림 오차 보정
-    var sumPct = ELEMS.reduce(function (a, e) { return a + percent[e]; }, 0);
-    if (sumPct !== 100 && total > 0) {
-      var maxE = ELEMS.slice().sort(function (a, b) { return counts[b] - counts[a]; })[0];
-      percent[maxE] += 100 - sumPct;
-    }
+    ELEMS.forEach(function (e) {
+      percent[e] = total > 0 ? Math.round((counts[e] / total) * 10000) / 100 : 0;
+    });
 
     var sortedElems = ELEMS.slice().sort(function (a, b) {
       if (counts[b] !== counts[a]) return counts[b] - counts[a];
@@ -535,6 +605,10 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
     }
 
     // ---- 세운 (2026 병오, 2027 정미)
+    var YEAR_NOTE = {
+      2026: '병오년은 말의 해로 움직임이 빠르고 사람과 돈이 크게 오가는 해예요.',
+      2027: '정미년은 양의 해로 속도보다 차곡차곡 쌓는 힘이 중요한 해예요.'
+    };
     var years = [
       { year: 2026, gan: '병', zhi: '오' },
       { year: 2027, gan: '정', zhi: '미' }
@@ -542,8 +616,11 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
       var ss = sipsinOf(dayGanIdx, ganIndex(y.gan));
       var grp = SIPSIN_GROUP[ss];
       var zRel = zhiRelation(dayZhi, y.zhi);
+      // 해마다 기운이 같아 보이지 않도록, 그 해의 간지로 만든 작은 편차를 더합니다.
+      var yearJitter = (hashSeed(seedStr + '-' + y.year) % 5) - 2;
       var score = clamp(62 + (zRel.score) + (grp === '재성' || grp === '관성' ? 6 : 0)
-        + (grp === '비겁' ? -4 : 0) + (grp === '식상' ? 5 : 0) + (grp === '인성' ? 3 : 0), 45, 95);
+        + (grp === '비겁' ? -4 : 0) + (grp === '식상' ? 5 : 0) + (grp === '인성' ? 3 : 0)
+        + yearJitter, 45, 95);
       return {
         year: y.year,
         gan: y.gan, zhi: y.zhi,
@@ -554,15 +631,16 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
         score: score,
         band: band(score),
         text: YEAR_FORTUNE[ss],
-        zhiNote: zRel.text
+        zhiNote: zRel.text,
+        yearNote: YEAR_NOTE[y.year]
       };
     });
 
-    // ---- 오늘의 운세
+    // ---- 오늘의 운세 (한국 시간 기준)
     var today = null;
     try {
-      var now = new Date();
-      var tSolar = global.Solar.fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+      var todayYmd = seoulYmd();
+      var tSolar = global.Solar.fromYmd(todayYmd.year, todayYmd.month, todayYmd.day);
       var tLunar = tSolar.getLunar();
       var tGz = tLunar.getDayInGanZhi();
       var tGanIdx = ganIndex(tGz.charAt(0));
@@ -573,7 +651,7 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
       var tScore = clamp(45 + tBase * 8 + tRel.score + Math.round((mulberry32(hashSeed(seedStr + tGz))() - 0.5) * 8), 30, 98);
       var luckyElem = ELEMS[(ELEMS.indexOf(GAN_ELEM[dayGanIdx]) + 1) % 5];
       today = {
-        date: now.getFullYear() + '.' + pad2(now.getMonth() + 1) + '.' + pad2(now.getDate()),
+        date: todayYmd.year + '.' + pad2(todayYmd.month) + '.' + pad2(todayYmd.day),
         ganja: GAN[tGanIdx] + tZhiK,
         ganjaHanja: GAN_HANJA[tGanIdx] + ZHI_HANJA[zhiIndex(tZhiK)],
         sipsin: tSs,
@@ -595,15 +673,15 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
       today = null;
     }
 
-    // ---- 절기 정보
+    // ---- 절기 정보 (라이브러리 시각은 UTC+8 기준이라 한국 시간으로 1시간 옮겨 날짜를 적습니다)
     var jieqi = null;
     try {
       var prev = lunarObj.getPrevJie();
       var next = lunarObj.getNextJie();
       if (prev && next) {
         jieqi = {
-          prevName: prev.getName(), prevDate: prev.getSolar().toYmd(),
-          nextName: next.getName(), nextDate: next.getSolar().toYmd()
+          prevName: jieqiKo(prev.getName()), prevDate: kstYmd(prev.getSolar()),
+          nextName: jieqiKo(next.getName()), nextDate: kstYmd(next.getSolar())
         };
       }
     } catch (e) { jieqi = null; }
@@ -630,7 +708,11 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
       dayGan: dayGan, dayZhi: dayZhi,
       dayGanHanja: GAN_HANJA[dayGanIdx],
       dayZhiHanja: ZHI_HANJA[dayZhiIdx],
-      animal: ZHI_ANIMAL[dayZhiIdx],
+      // 띠는 '태어난 해의 지지'(년지) 기준입니다. 만세력 년주와 같은 기준이라
+      // 띠별 운세 페이지(년지 기준)와 항상 일치합니다.
+      animal: ZHI_ANIMAL[zhiIndex(pillars.year.zhi)],
+      yearAnimal: ZHI_ANIMAL[zhiIndex(pillars.year.zhi)],
+      dayAnimal: ZHI_ANIMAL[dayZhiIdx],
       ohaeng: {
         counts: counts, percent: percent, total: total,
         strongest: strongest, weakest: weakest, missing: missing,
@@ -775,6 +857,7 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
     LUCKY_ITEMS: LUCKY_ITEMS, LUCKY_COLOR: LUCKY_COLOR,
     COUPANG_PARTNER_ID: COUPANG_PARTNER_ID, COUPANG_LINK_MAP: COUPANG_LINK_MAP,
     sipsinOf: sipsinOf, zhiRelation: zhiRelation,
+    seoulYmd: seoulYmd, JIEQI_KO: JIEQI_KO,
     computeSaju: computeSaju, compatibility: compatibility,
     summaryText: summaryText, toShareParams: toShareParams
   };

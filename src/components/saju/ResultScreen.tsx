@@ -8,6 +8,7 @@ import { dateSummary } from "@/lib/form";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 import PillarsCard from "./result/PillarsCard";
 import OhaengCard from "./result/OhaengCard";
+import BasisCard from "./result/BasisCard";
 import IlganCard from "./result/IlganCard";
 import FortuneCard from "./result/FortuneCard";
 import YearsCard from "./result/YearsCard";
@@ -109,6 +110,7 @@ export default function ResultScreen({ engine, result, onRestart }: Props) {
 
       <PillarsCard engine={engine} result={result} />
       <OhaengCard engine={engine} result={result} />
+      <BasisCard result={result} />
 
       <AdSlot variant="top" />
 

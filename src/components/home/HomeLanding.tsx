@@ -5,6 +5,7 @@ import ProductGrid from "@/components/kid/ProductGrid";
 import SiteFooter from "@/components/SiteFooter";
 import AuthChip from "@/components/auth/AuthChip";
 import BrandMark from "@/components/site/BrandMark";
+import DesktopNav from "@/components/site/DesktopNav";
 import { BRAND } from "@/lib/brand";
 import { COUPANG_DISCLOSURE, coupangItemUrl } from "@/lib/coupang";
 import { Saju } from "@/lib/saju";
@@ -13,7 +14,7 @@ import { seoulToday, todaysZodiac } from "@/lib/zodiac";
 
 const ENTRY = [
   {
-    href: "/saju",
+    href: "/saju?start=form",
     kicker: "만세력 사주",
     title: "내 사주 전체 보기",
     desc: "사주팔자·오행·올해 흐름까지 여덟 장",
@@ -67,6 +68,7 @@ export default function HomeLanding() {
           </Link>
           <AuthChip />
         </header>
+        <DesktopNav className="hero-night__nav" />
 
         <div className="hero-night__copy">
           <p className="hero-night__eyebrow">四柱八字 · 만세력</p>
@@ -83,10 +85,10 @@ export default function HomeLanding() {
         </div>
 
         <div className="hero-night__cta">
-          <Link className="brush-btn" href="/saju" prefetch={false}>
+          <Link className="brush-btn" href="/saju?start=form" prefetch={false}>
             내 사주팔자 바로 확인하기
           </Link>
-          <p className="hero-night__note">무료 · 30초 · 로그인 없이</p>
+          <p className="hero-night__note">무료 · 30초 · 로그인 없이 · 바로 입력</p>
         </div>
 
         <a className="hero-night__scroll" href="#start">

@@ -2,8 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
+import InputPrivacyNote from "@/components/site/InputPrivacyNote";
 import { TIME_OPTIONS } from "@/lib/saju/time-options";
-import { YEAR_MAX, YEAR_MIN, type FormState } from "@/lib/form";
+import { YEAR_MIN, type FormState } from "@/lib/form";
+import { seoulToday } from "@/lib/seoul-date";
+import { daysInSolarMonth } from "@/lib/birth-validation";
 
 interface FormScreenProps {
   form: FormState;
@@ -17,8 +20,9 @@ interface FormScreenProps {
 }
 
 function daysInMonth(year: number, month: number, lunar: boolean): number {
+  if (!year || !month) return 31;
   if (lunar) return 30;
-  return new Date(year, month, 0).getDate();
+  return daysInSolarMonth(year, month);
 }
 
 export default function FormScreen({
@@ -31,20 +35,16 @@ export default function FormScreen({
   savedName = null,
 }: FormScreenProps) {
   const { show } = useToast();
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => setHydrated(true), []);
 
   const lunar = form.calendar === "lunar";
   const maxDay = useMemo(
     () => daysInMonth(form.year, form.month, lunar),
     [form.year, form.month, lunar],
   );
+  // 달을 바꿔 없는 날짜가 되면 값을 임의로 바꾸지 않고, 이유를 보여 주고 제출을 막습니다.
+  const dayInvalid =
+    form.year > 0 && form.month > 0 && form.day > 0 && form.day > maxDay;
 
-  // 달/달력 기준이 바뀌어 없는 날짜가 되면 자동 보정
-  useEffect(() => {
-    if (form.day > maxDay && hydrated) onChange({ day: maxDay });
-  }, [form.day, maxDay, hydrated, onChange]);
 
   // 윤달 체크: 실제로 그 달에 윤달이 없으면 해제
   useEffect(() => {
@@ -67,8 +67,9 @@ export default function FormScreen({
   }, [form.calendar, form.leap, form.year, form.month, onChange, show]);
 
   const years = useMemo(() => {
+    const lastYear = seoulToday().year;
     const list: number[] = [];
-    for (let y = YEAR_MAX; y >= YEAR_MIN; y -= 1) list.push(y);
+    for (let y = lastYear; y >= YEAR_MIN; y -= 1) list.push(y);
     return list;
   }, []);
   const months = useMemo(() => Array.from({ length: 12 }, (_, i) => i + 1), []);
@@ -76,6 +77,7 @@ export default function FormScreen({
     () => Array.from({ length: maxDay }, (_, i) => i + 1),
     [maxDay],
   );
+  const selectedYears = form.year > 0 ? form.year : 0;
 
   const genderOptions: { value: FormState["gender"]; label: string }[] = [
     { value: "n", label: "선택 안 함" },
@@ -187,11 +189,12 @@ export default function FormScreen({
                 className="select"
                 id="yearSelect"
                 aria-label="태어난 해"
-                value={form.year}
+                value={selectedYears}
                 onChange={(event) =>
                   onChange({ year: Number(event.target.value) })
                 }
               >
+                <option value={0}>연도</option>
                 {years.map((year) => (
                   <option key={year} value={year}>
                     {year}
@@ -205,11 +208,12 @@ export default function FormScreen({
                 className="select"
                 id="monthSelect"
                 aria-label="태어난 달"
-                value={form.month}
+                value={form.month > 0 ? form.month : 0}
                 onChange={(event) =>
                   onChange({ month: Number(event.target.value) })
                 }
               >
+                <option value={0}>월</option>
                 {months.map((month) => (
                   <option key={month} value={month}>
                     {month}
@@ -223,22 +227,35 @@ export default function FormScreen({
                 className="select"
                 id="daySelect"
                 aria-label="태어난 날"
-                value={Math.min(form.day, maxDay)}
+                value={form.day}
+                aria-invalid={dayInvalid || undefined}
+                disabled={!form.year || !form.month}
                 onChange={(event) => onChange({ day: Number(event.target.value) })}
               >
+                <option value={0}>일</option>
                 {days.map((day) => (
                   <option key={day} value={day}>
                     {day}
                   </option>
                 ))}
+                {dayInvalid ? (
+                  <option value={form.day}>{form.day}일 (없는 날짜)</option>
+                ) : null}
               </select>
               <span className="select-suffix">일</span>
             </div>
           </div>
+          {dayInvalid ? (
+            <p className="field__hint field__hint--warn" role="alert">
+              {lunar
+                ? `음력 ${form.month}월은 ${maxDay}일까지 있어요. ${form.day}일은 선택할 수 없어요.`
+                : `${form.month}월 ${form.day}일은 달력에 없는 날짜예요. ${form.month}월은 ${maxDay}일까지 있어요.`}
+            </p>
+          ) : null}
           <p className="field__hint" id="dateHint">
             {lunar
-              ? `음력은 1900~2035년 · 윤달은 위에서 선택해 주세요. (음력 ${form.month}월은 최대 ${maxDay}일)`
-              : "1900년 ~ 2035년까지 계산할 수 있어요."}
+              ? `음력은 1900~올해까지 · 윤달은 위에서 선택해 주세요. (음력 ${form.month || "?"}월은 최대 ${maxDay}일)`
+              : `1900년 ~ 올해(${seoulToday().year}년)까지 볼 수 있어요. 오늘 이후 날짜는 볼 수 없어요.`}
           </p>
         </div>
 
@@ -292,20 +309,28 @@ export default function FormScreen({
           <summary>계산 기준 보기</summary>
           <ul>
             <li>
-              년주·월주는 <strong>절기(입춘·경칩 등)</strong> 기준, 일주는{" "}
-              <strong>자정 00:00</strong>에 바뀌는 기준으로 계산해요.
+              년주·월주는 <strong>절기(입춘·경칩 등)</strong> 기준으로 바뀌어요. 한 해의
+              시작도 1월 1일이 아니라 <strong>입춘</strong>이라, 1~2월 초생은 해의
+              기둥이 달라질 수 있어요.
+            </li>
+            <li>
+              일주는 <strong>자정 00:00</strong>에 바뀝니다. 자시(子時)는 23:00~01:00지만
+              달서당은 <strong>자정 기준</strong>으로 계산해, 23시대 출생도 그날의 일주를
+              씁니다. (자시를 다음 날로 보는 기준은 채택하지 않았어요)
+            </li>
+            <li>
+              출생시간은 2시간 단위 시진으로 넣고, 계산에는 각 시진의 가운데 시각을
+              씁니다. (예: 오시 11~13시 → 12시)
             </li>
             <li>
               음력은 <strong>한국천문연구원(KARI) 기준 한국 음력</strong>으로 양력
-              변환한 뒤 계산해요.
-            </li>
-            <li>
-              자시는 자정 기준(00:00~01:00)으로, 23시 이후 출생은 일주가 하루 달라질
-              수 있어요.
+              변환한 뒤 계산하고, 윤달이면 윤달 표시를 함께 확인해요.
             </li>
             <li>태어난 시간을 모르면 시주를 제외한 6글자로 풀이해요.</li>
           </ul>
         </details>
+
+        <InputPrivacyNote />
       </form>
     </section>
   );

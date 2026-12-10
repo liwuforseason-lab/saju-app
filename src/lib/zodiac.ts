@@ -210,40 +210,10 @@ export function zodiacOf(key: string): ZodiacAnimal | undefined {
 
 /* ────────────────────────── 날짜·일진 ────────────────────────── */
 
-export interface SeoulDate {
-  year: number;
-  month: number;
-  day: number;
-  key: string;
-  label: string;
-  weekday: string;
-}
+import { seoulToday, type SeoulDate } from "@/lib/seoul-date";
 
-/** 서버(UTC)·브라우저 어디서 계산해도 같은 '서울 오늘'을 씁니다. */
-export function seoulToday(base = new Date()): SeoulDate {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Seoul",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(base);
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  const year = Number(get("year"));
-  const month = Number(get("month"));
-  const day = Number(get("day"));
-  const weekday = new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul",
-    weekday: "long",
-  }).format(base);
-  return {
-    year,
-    month,
-    day,
-    key: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
-    label: `${year}년 ${month}월 ${day}일`,
-    weekday,
-  };
-}
+export { seoulToday };
+export type { SeoulDate };
 
 export interface DayGanja {
   gan: string;
@@ -461,6 +431,80 @@ const HEADLINE: Record<ZodiacTone, string[]> = {
   ],
 };
 
+/**
+ * 띠마다 다른 헤드라인.
+ * 같은 날 같은 기운(예: 말띠·토끼띠)이라도 12띠 목록에서 문구가 겹치지 않도록
+ * 띠별로 따로 씁니다. (띠별 상세 콘텐츠는 3단계에서 더 넓힙니다)
+ */
+const ANIMAL_HEADLINE: Record<string, Record<ZodiacTone, string[]>> = {
+  rat: {
+    up: ["정보가 돈이 되는 날", "쥐처럼 살금살금 기회를 잡아요"],
+    mid: ["정리하고 계산하기 좋은 날", "작은 숫자부터 맞춰 보세요"],
+    down: ["계산이 앞서면 마음이 상하는 날", "오늘은 세는 것보다 나누는 쪽"],
+  },
+  ox: {
+    up: ["묵묵히 밀면 결실이 오는 날", "소처럼 한 걸음씩, 그래도 확실하게"],
+    mid: ["천천히 다지면 흔들리지 않는 날", "익숙한 일을 한 번 더 점검해요"],
+    down: ["고집을 반만 접으면 풀리는 날", "오늘은 내 길만 조용히 가세요"],
+  },
+  tiger: {
+    up: ["앞장서면 판이 열리는 날", "호랑이 기세로 밀어붙여 보세요"],
+    mid: ["속도를 반만 줄이면 편한 날", "큰일보다 작은 일부터 정리해요"],
+    down: ["한 박자 쉬어야 이기는 날", "나서기보다 지켜보는 게 나아요"],
+  },
+  rabbit: {
+    up: ["부드러운 말 한마디가 통하는 날", "토끼처럼 가볍게 뛰어도 좋아요"],
+    mid: ["눈치보다 내 리듬이 중요한 날", "서두르지 않으면 탈이 없어요"],
+    down: ["말을 삼키면 복이 되는 날", "오늘은 조용히 내 자리를 지켜요"],
+  },
+  dragon: {
+    up: ["큰 그림이 그려지는 날", "용처럼 크게 그리고 시작하세요"],
+    mid: ["벌이기보다 다스리기 좋은 날", "이미 있는 판을 넓혀 보세요"],
+    down: ["기대를 낮추면 편한 날", "오늘은 판을 키우지 마세요"],
+  },
+  snake: {
+    up: ["한 수 앞을 보는 날", "뱀처럼 조용히, 정확하게"],
+    mid: ["말을 아끼면 이득인 날", "관찰이 답이 되는 하루예요"],
+    down: ["속을 감추면 오해가 커지는 날", "한 마디만 더 꺼내 보세요"],
+  },
+  horse: {
+    up: ["사람과 돈이 함께 달리는 날", "말처럼 달려도 넘어지지 않아요"],
+    mid: ["확인 한 번이 아쉽지 않은 날", "속도를 조금만 낮춰 보세요"],
+    down: ["급할수록 늦추는 게 좋은 날", "오늘은 달리지 않아도 괜찮아요"],
+  },
+  sheep: {
+    up: ["정이 통하고 사람이 모이는 날", "양처럼 온기를 나누면 커져요"],
+    mid: ["거절을 연습하기 좋은 날", "다 챙기지 않아도 괜찮아요"],
+    down: ["거절 못 해 지치는 날", "오늘은 내 몫부터 챙기세요"],
+  },
+  monkey: {
+    up: ["재치가 기회를 부르는 날", "원숭이처럼 유연하게 판을 바꿔요"],
+    mid: ["재미보다 마무리가 먼저인 날", "하던 일 하나만 끝내세요"],
+    down: ["얕은 재미에 시간이 새는 날", "오늘은 하나에만 집중해요"],
+  },
+  rooster: {
+    up: ["마무리가 빛나는 날", "닭처럼 일찍 움직이면 이득이에요"],
+    mid: ["확인하고 넘기면 탈이 없는 날", "디테일 하나만 더 봐요"],
+    down: ["잔소리가 되기 쉬운 날", "한 번 더 부드럽게 말해요"],
+  },
+  dog: {
+    up: ["의리가 값을 하는 날", "개처럼 끝까지 챙기면 신뢰가 쌓여요"],
+    mid: ["서운함을 가볍게 넘기는 날", "오래 묵힌 마음을 내려놓아요"],
+    down: ["오래 기억하면 무거워지는 날", "오늘은 한 번만 참아 보세요"],
+  },
+  pig: {
+    up: ["복이 들어오는 날", "돼지처럼 넉넉하게 나누면 더 와요"],
+    mid: ["지출을 살피면 넉넉한 날", "먹고 나누는 자리에서 운이 트여요"],
+    down: ["걱정이 앞서는 날", "먹는 것으로 달래지 말고 쉬어요"],
+  },
+};
+
+function headlineOf(animal: ZodiacAnimal, tone: ZodiacTone, seed: number): string {
+  const own = ANIMAL_HEADLINE[animal.key]?.[tone];
+  if (own && own.length) return pick(own, seed >> 4);
+  return pick(HEADLINE[tone], seed);
+}
+
 const DO: Record<ZodiacTone, string[]> = {
   up: ["먼저 연락하기", "미뤄 둔 신청 하나 끝내기", "고마운 사람에게 한마디", "지출 내역 확인하기"],
   mid: ["책상 위 하나 치우기", "내일 할 일 세 줄 적기", "물 1.5L 마시기", "안 쓰는 구독 해지하기"],
@@ -525,7 +569,7 @@ export function zodiacFortune(animal: ZodiacAnimal, date: SeoulDate): ZodiacFort
     score,
     tone,
     bandLabel: bandLabel(score),
-    headline: pick(HEADLINE[tone], seed),
+    headline: headlineOf(animal, tone, seed),
     summary,
     money: { score: moneyScore, text: pick(MONEY[toneOf(moneyScore)], seed >> 1) },
     love: { score: loveScore, text: pick(LOVE[toneOf(loveScore)], seed >> 3) },

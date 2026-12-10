@@ -9,6 +9,7 @@ import BottomTabs from "@/components/kid/BottomTabs";
 import { useAuth } from "@/components/auth/useAuth";
 import { useMySaju } from "@/components/auth/useMySaju";
 import SiteFooter from "@/components/SiteFooter";
+import InputPrivacyNote from "@/components/site/InputPrivacyNote";
 import BrandMark from "@/components/site/BrandMark";
 import ShareActions from "@/components/share/ShareActions";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
@@ -31,6 +32,12 @@ import {
   type PublicEntryView,
 } from "@/lib/board";
 import { formFromSearchParams } from "@/lib/form";
+import { validateBirth } from "@/lib/birth-validation";
+import {
+  readBoardBirth,
+  saveBoardBirth,
+  saveGunghapForReport,
+} from "@/lib/browser-session";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 import type { NormalizedBirth } from "@/lib/validation";
 
@@ -161,7 +168,31 @@ function BoardScreen() {
         setEngine(mod.Saju);
 
         const parsed = formFromSearchParams(new URLSearchParams(search));
-        if (!parsed) return;
+        if (!parsed) {
+          // 주소에 생년월일이 없는 것이 기본입니다. 결과 화면에서 넘어올 때만
+          // 이 탭의 브라우저 상태(sessionStorage)로 내 사주를 이어받습니다.
+          const stored = readBoardBirth();
+          if (!stored) return;
+          try {
+            const computed = mod.computeSaju(stored);
+            if (!alive) return;
+            setOwner(stored);
+            setMe(computed);
+            setSetupName(stored.name);
+            setSetupBirth({
+              gender: stored.gender,
+              calendar: stored.calendar,
+              leap: stored.leap,
+              year: stored.year,
+              month: stored.month,
+              day: stored.day,
+              timeIndex: stored.timeIndex,
+            });
+          } catch {
+            /* 저장된 값으로 계산할 수 없으면 입력 화면을 그대로 보여 줍니다. */
+          }
+          return;
+        }
 
         const birth: NormalizedBirth = {
           name: parsed.name,
@@ -211,8 +242,9 @@ function BoardScreen() {
     if (prefilledSetup.current || mySajuLoading || search === null) return;
     prefilledSetup.current = true;
     if (!mySaju) return;
-    // 주소로 들어온 사주가 있으면 그쪽이 우선입니다.
+    // 주소·브라우저 상태로 들어온 사주가 있으면 그쪽이 우선입니다.
     if (search && formFromSearchParams(new URLSearchParams(search))) return;
+    if (readBoardBirth()) return;
     setSetupName(mySaju.name);
     setSetupBirth({
       gender: mySaju.gender,
@@ -390,25 +422,15 @@ function BoardScreen() {
     if (guestMode) return null;
     const top = ranked[0];
     if (!top.birth) return null;
-    const q = new URLSearchParams();
-    q.set("n", owner.name || "나");
-    q.set("g", owner.gender);
-    q.set("cal", owner.calendar);
-    if (owner.calendar === "lunar" && owner.leap) q.set("leap", "1");
-    q.set("y", String(owner.year));
-    q.set("m", String(owner.month));
-    q.set("d", String(owner.day));
-    if (owner.timeIndex >= 0) q.set("t", String(owner.timeIndex));
-    q.set("bn", top.nickname);
-    q.set("bg", top.birth.gender);
-    q.set("bcal", top.birth.calendar);
-    if (top.birth.calendar === "lunar" && top.birth.leap) q.set("bleap", "1");
-    q.set("by", String(top.birth.year));
-    q.set("bm", String(top.birth.month));
-    q.set("bd", String(top.birth.day));
-    if (top.birth.timeIndex >= 0) q.set("bt", String(top.birth.timeIndex));
-    return `/report/gunghap?${q.toString()}`;
+    return top.birth;
   }, [owner, ranked, boardId, isOwner, guestMode]);
+
+  /** 1위와의 심화 궁합으로 이동 — 주소에 생년월일을 넣지 않고 브라우저 상태로 넘깁니다. */
+  const openDeepReport = () => {
+    if (!owner || !deepReportHref) return;
+    saveGunghapForReport({ me: owner, partner: deepReportHref as NormalizedBirth });
+    router.push("/report/gunghap");
+  };
 
   /** 저장 전(로컬) 보드는 이 화면을 연 사람이 주인입니다. */
   const viewerIsOwner = boardId ? isOwner : true;
@@ -426,6 +448,11 @@ function BoardScreen() {
       day: setupBirth.day,
       timeIndex: setupBirth.timeIndex,
     };
+    const invalid = validateBirth(birth);
+    if (invalid) {
+      setSetupError(invalid);
+      return;
+    }
     try {
       const computed = engine.computeSaju(birth);
       const keepBoardId = viewerIsOwner ? boardId : null;
@@ -444,18 +471,11 @@ function BoardScreen() {
         setPeople([]);
       }
 
-      const q = new URLSearchParams();
-      if (birth.name) q.set("n", birth.name);
-      if (birth.gender !== "n") q.set("g", birth.gender);
-      q.set("cal", birth.calendar);
-      q.set("y", String(birth.year));
-      q.set("m", String(birth.month));
-      q.set("d", String(birth.day));
-      if (birth.leap) q.set("leap", "1");
-      if (birth.timeIndex >= 0) q.set("t", String(birth.timeIndex));
-      const target = `/board?${q.toString()}${keepBoardId ? `&b=${keepBoardId}` : ""}`;
+      // 주소에는 생년월일을 넣지 않고, 이 탭의 브라우저 상태로만 이어 씁니다.
+      saveBoardBirth(birth);
+      const target = keepBoardId ? `/board?b=${keepBoardId}` : "/board";
       window.history.replaceState(null, "", target);
-      if (!viewerIsOwner) setSearch(q.toString());
+      setSearch(keepBoardId ? `b=${keepBoardId}` : "");
       show("내 궁합 보드를 열었어요. 친구를 추가해 보세요!");
     } catch (caught) {
       setSetupError(
@@ -668,6 +688,14 @@ function BoardScreen() {
       setIsOwner(true);
 
       const q = new URLSearchParams(search ?? "");
+      q.delete("n");
+      q.delete("g");
+      q.delete("cal");
+      q.delete("leap");
+      q.delete("y");
+      q.delete("m");
+      q.delete("d");
+      q.delete("t");
       q.set("b", newId);
       router.replace(`/board?${q.toString()}`, { scroll: false });
 
@@ -717,23 +745,12 @@ function BoardScreen() {
     }
   };
 
-  /** 저장된 보드는 짧은 초대 링크(slug), 아직 저장 전이면 생년월일 링크 */
+  /** 저장된 보드는 짧은 초대 링크(slug)로만 공유합니다(생년월일 링크는 만들지 않음). */
   const inviteUrl = () => {
     if (shareSlug) {
       return `${window.location.origin}/board?invite=${shareSlug}`;
     }
-    if (!owner) return "";
-    const q = new URLSearchParams();
-    if (owner.name) q.set("n", owner.name);
-    if (owner.gender !== "n") q.set("g", owner.gender);
-    q.set("cal", owner.calendar);
-    q.set("y", String(owner.year));
-    q.set("m", String(owner.month));
-    q.set("d", String(owner.day));
-    if (owner.leap) q.set("leap", "1");
-    if (owner.timeIndex >= 0) q.set("t", String(owner.timeIndex));
-    if (boardId) q.set("b", boardId);
-    return `${window.location.origin}/board?${q.toString()}`;
+    return "";
   };
 
   /**
@@ -784,20 +801,17 @@ function BoardScreen() {
     ? ranked.findIndex((person) => person.key === joinedPerson.key) + 1
     : 0;
   const myBoardBirth = joinedPerson?.birth ?? joinedBirth;
-  const myBoardHref = myBoardBirth
-    ? (() => {
-        const q = new URLSearchParams();
-        if (joinedName) q.set("n", joinedName);
-        if (myBoardBirth.gender !== "n") q.set("g", myBoardBirth.gender);
-        q.set("cal", myBoardBirth.calendar);
-        q.set("y", String(myBoardBirth.year));
-        q.set("m", String(myBoardBirth.month));
-        q.set("d", String(myBoardBirth.day));
-        if (myBoardBirth.leap) q.set("leap", "1");
-        if (myBoardBirth.timeIndex >= 0) q.set("t", String(myBoardBirth.timeIndex));
-        return `/board?${q.toString()}`;
-      })()
-    : "/board";
+
+  /** 손님 화면에서 '내 보드 만들기' — 주소 대신 브라우저 상태로 내 생년월일을 넘깁니다. */
+  const openMyBoard = () => {
+    if (myBoardBirth) {
+      saveBoardBirth({
+        ...myBoardBirth,
+        name: joinedName ?? myBoardBirth.name ?? "",
+      });
+    }
+    router.push("/board");
+  };
 
   return (
     <>
@@ -897,9 +911,11 @@ function BoardScreen() {
               궁합 보드 열기 <span className="btn__arrow">→</span>
             </button>
             <p className="hint">
-              입력한 생년월일은 이 브라우저에서만 계산에 쓰여요. 로그인하고 저장하면
-              서버(Supabase)에 보관되고 초대 링크로 친구와 함께 볼 수 있어요.
+              입력한 생년월일은 이 브라우저에서 계산에 쓰고 주소에는 남기지 않아요. 보드를
+              저장하면 서버(Supabase)에 보관되고, 초대 링크로 참여한 친구의 닉네임·생년월일도
+              이 보드의 순위로 함께 저장돼요.
             </p>
+            <InputPrivacyNote />
           </section>
         ) : emptyBoard || !routeReady ? null : (
           <>
@@ -1098,9 +1114,9 @@ function BoardScreen() {
                   <strong>{joinedPerson.score}점</strong> · {joinedPerson.tag}. 이 보드에서{" "}
                   <strong>{joinedRank}위</strong>예요.
                 </p>
-                <a className="btn btn--primary btn--full" href={myBoardHref}>
+                <button className="btn btn--primary btn--full" type="button" onClick={openMyBoard}>
                   내 궁합 보드도 만들기 <span className="btn__arrow">→</span>
-                </a>
+                </button>
               </section>
             ) : null}
 
@@ -1118,7 +1134,10 @@ function BoardScreen() {
               />
               {!viewerIsOwner ? (
                 <p className="hint" style={{ marginTop: 10 }}>
-                  친구의 보드예요. <a href={myBoardHref}>내 궁합 보드도 만들기 →</a>
+                  친구의 보드예요.{" "}
+                  <button className="link" type="button" onClick={openMyBoard}>
+                    내 궁합 보드도 만들기 →
+                  </button>
                 </p>
               ) : null}
             </section>
@@ -1129,14 +1148,14 @@ function BoardScreen() {
                   <h2>심화 케미 리포트 · 무료</h2>
                   <p>1위 {ranked[0].nickname} 님과의 관계를 6장으로 풀어 드려요</p>
                 </div>
-                <Link className="kid-wide-link" href={deepReportHref} prefetch={false}>
+                <button className="kid-wide-link" type="button" onClick={openDeepReport}>
                   <span className="kid-wide-link__emoji" aria-hidden="true">💞</span>
                   <span>
                     <b>{ranked[0].nickname} 님과 심화 궁합 보기</b>
                     <small>부딪히는 지점 · 오래 가는 법 · 함께할 때의 흐름</small>
                   </span>
                   <span aria-hidden="true">→</span>
-                </Link>
+                </button>
               </section>
             ) : null}
 

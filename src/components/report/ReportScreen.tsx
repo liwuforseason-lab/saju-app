@@ -8,9 +8,12 @@ import { useMySaju } from "@/components/auth/useMySaju";
 import BirthFields, { EMPTY_BIRTH, type BirthValue } from "@/components/board/BirthFields";
 import BottomTabs from "@/components/kid/BottomTabs";
 import SiteFooter from "@/components/SiteFooter";
+import InputPrivacyNote from "@/components/site/InputPrivacyNote";
 import SiteHeader from "@/components/site/SiteHeader";
 import { PRODUCTS, productOf, reportPath, type ReportType } from "@/lib/products";
 import { buildReport, type ReportDoc } from "@/lib/reports";
+import { validateBirth, futureBirthMessage } from "@/lib/birth-validation";
+import { readGunghapForReport } from "@/lib/browser-session";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 
 interface Props {
@@ -43,10 +46,7 @@ export default function ReportScreen({ type }: Props) {
   const [name, setName] = useState("");
   const [birth, setBirth] = useState<BirthValue>(EMPTY_BIRTH);
   const [partnerName, setPartnerName] = useState("");
-  const [partnerBirth, setPartnerBirth] = useState<BirthValue>({
-    ...EMPTY_BIRTH,
-    year: 1997,
-  });
+  const [partnerBirth, setPartnerBirth] = useState<BirthValue>({ ...EMPTY_BIRTH });
   const [result, setResult] = useState<SajuResult | null>(null);
   const [doc, setDoc] = useState<ReportDoc | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,9 +71,37 @@ export default function ReportScreen({ type }: Props) {
       setName((params.get("n") ?? "").slice(0, 12));
       setBirth(readBirth(params));
       setPartnerName((params.get("bn") ?? "").slice(0, 12));
-      setPartnerBirth({ ...readBirth(params, "b"), year: Number(params.get("by")) || 1997 });
+      setPartnerBirth({ ...readBirth(params, "b"), year: Number(params.get("by")) || 0 });
       setParamsReady(true);
       return;
+    }
+    // 궁합 보드에서 넘어온 경우: 주소 대신 브라우저 상태로 두 사람 정보를 받습니다.
+    if (type === "gunghap") {
+      const pair = readGunghapForReport();
+      if (pair) {
+        setName(pair.me.name ?? "");
+        setBirth({
+          gender: pair.me.gender,
+          calendar: pair.me.calendar,
+          leap: pair.me.leap,
+          year: pair.me.year,
+          month: pair.me.month,
+          day: pair.me.day,
+          timeIndex: pair.me.timeIndex,
+        });
+        setPartnerName(pair.partner.name ?? "");
+        setPartnerBirth({
+          gender: pair.partner.gender,
+          calendar: pair.partner.calendar,
+          leap: pair.partner.leap,
+          year: pair.partner.year,
+          month: pair.partner.month,
+          day: pair.partner.day,
+          timeIndex: pair.partner.timeIndex,
+        });
+        setParamsReady(true);
+        return;
+      }
     }
     // 주소에 정보가 없으면 지난번에 넣은 생년월일을 그대로 씁니다(다시 열 때 편하게).
     try {
@@ -90,7 +118,7 @@ export default function ReportScreen({ type }: Props) {
     } finally {
       setParamsReady(true);
     }
-  }, [search]);
+  }, [search, type]);
 
   // 저장된 내 사주로 입력 칸 채우기 (주소로 온 사주·지난 입력이 없을 때만)
   useEffect(() => {
@@ -114,6 +142,27 @@ export default function ReportScreen({ type }: Props) {
 
   const compute = useCallback(async () => {
     if (!engine) return;
+    const invalid =
+      validateBirth({
+        calendar: birth.calendar,
+        leap: birth.calendar === "lunar" ? birth.leap : false,
+        year: birth.year,
+        month: birth.month,
+        day: birth.day,
+      }) ??
+      (type === "gunghap"
+        ? validateBirth({
+            calendar: partnerBirth.calendar,
+            leap: partnerBirth.calendar === "lunar" ? partnerBirth.leap : false,
+            year: partnerBirth.year,
+            month: partnerBirth.month,
+            day: partnerBirth.day,
+          })
+        : null);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -143,6 +192,14 @@ export default function ReportScreen({ type }: Props) {
         });
       }
 
+      const future =
+        futureBirthMessage(mine.solar) ??
+        (partner ? futureBirthMessage(partner.solar) : null);
+      if (future) {
+        setError(future);
+        return;
+      }
+
       const built = buildReport(type, engine, mine, partner ?? undefined);
       if (!built) throw new Error("리포트를 만들지 못했어요.");
 
@@ -168,21 +225,24 @@ export default function ReportScreen({ type }: Props) {
     }
   }, [birth, engine, name, partnerBirth, partnerName, type]);
 
-  /** 궁합 보드처럼 ?y=… 로 들어온 경우엔 입력값이 반영된 뒤 바로 계산합니다. */
+  /** 궁합 보드처럼 생년월일이 실려 온 경우엔 입력값이 반영된 뒤 바로 계산합니다. */
   useEffect(() => {
     if (!paramsReady || autoRan.current || !engine) return;
     const params = new URLSearchParams(search?.toString() ?? "");
-    if (!params.get("y")) return;
+    const hasParams = Boolean(params.get("y"));
+    const hasPair = type === "gunghap" && Boolean(readGunghapForReport());
+    if (!hasParams && !hasPair) return;
     autoRan.current = true;
     void compute();
-  }, [compute, engine, paramsReady, search]);
+  }, [compute, engine, paramsReady, search, type]);
 
   const share = useCallback(async () => {
     if (!doc) return;
-    const text = `${doc.title}\n${doc.headline}\n\n달서당에서 무료로 봤어요 🌙`;
+    // 기본 공유 문구에는 이름·생년월일을 넣지 않습니다.
+    const text = `${doc.headline}\n\n달서당에서 무료로 봤어요 🌙`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: doc.title, text });
+        await navigator.share({ title: "달서당 — 만세력 사주 풀이", text });
       } else {
         await navigator.clipboard.writeText(text);
         setMessage("결과 요약을 복사했어요.");
@@ -245,6 +305,8 @@ export default function ReportScreen({ type }: Props) {
               onChange={(patch) => setBirth((prev) => ({ ...prev, ...patch }))}
               idPrefix="me"
             />
+
+            <InputPrivacyNote />
 
             {filledFromSaved ? (
               <p className="hint hint--saved">

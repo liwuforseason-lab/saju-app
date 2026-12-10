@@ -14,16 +14,27 @@ export interface FormState {
 export const YEAR_MIN = 1900;
 export const YEAR_MAX = 2035;
 
+/** 아직 고르지 않은 값 (연·월·일) */
+export const UNSET = 0;
+
+/**
+ * 처음 열었을 때는 날짜를 고르지 않은 상태로 둡니다.
+ * 예전에는 2000-01-01이 실제 선택값으로 들어 있어 예시를 그대로 제출하기 쉬웠습니다.
+ */
 export const DEFAULT_FORM: FormState = {
   name: "",
   gender: "n",
   calendar: "solar",
   leap: false,
-  year: 2000,
-  month: 1,
-  day: 1,
+  year: UNSET,
+  month: UNSET,
+  day: UNSET,
   timeIndex: -1,
 };
+
+export function isDateComplete(value: { year: number; month: number; day: number }): boolean {
+  return value.year > 0 && value.month > 0 && value.day > 0;
+}
 
 export function pad2(n: number): string {
   return (n < 10 ? "0" : "") + n;
@@ -76,37 +87,7 @@ export function birthFromResult(result: SajuResult): {
   };
 }
 
-/** 공유 링크용 쿼리스트링 (엔진의 toShareParams 와 동일한 규칙) */
-export function shareParams(result: SajuResult, engine: { toShareParams(r: SajuResult): string }): string {
-  return engine.toShareParams(result);
-}
-
-/** 저장된 풀이(input)를 다시 열 수 있는 링크 쿼리 */
-export function shareQueryFromInput(input: {
-  name?: string;
-  gender?: string;
-  calendar?: string;
-  leap?: boolean;
-  year: number;
-  month: number;
-  day: number;
-  timeIndex?: number;
-}): string {
-  const q = new URLSearchParams();
-  if (input.name) q.set("n", input.name);
-  if (input.gender && input.gender !== "n") q.set("g", input.gender);
-  q.set("cal", input.calendar === "lunar" ? "lunar" : "solar");
-  q.set("y", String(input.year));
-  q.set("m", String(input.month));
-  q.set("d", String(input.day));
-  if (input.calendar === "lunar" && input.leap) q.set("leap", "1");
-  if (typeof input.timeIndex === "number" && input.timeIndex >= 0) {
-    q.set("t", String(input.timeIndex));
-  }
-  return q.toString();
-}
-
-/** 쿼리스트링 → 폼 상태. y/m/d 가 없으면 null (공유 링크가 아님) */
+/** 쿼리스트링 → 폼 상태. y/m/d 가 없으면 null (예전에 공유된 링크를 읽을 때만 사용) */
 export function formFromSearchParams(
   params: Pick<URLSearchParams, "get" | "has">,
 ): FormState | null {

@@ -3,6 +3,8 @@
  * 결제·코인 없이 누구나 열람합니다. (수익은 사이트 광고와 제휴 링크로만 발생)
  */
 
+import { seoulDayKey } from "./seoul-date";
+
 export type ReportType =
   | "saju"
   | "newyear"
@@ -121,8 +123,7 @@ export function reportTargetKey(input: {
   ].join("-");
 }
 
-/** 오늘 날짜 키 (브라우저 저장용) */
+/** 오늘 날짜 키 (한국 시간 기준 · 브라우저 저장용) */
 export function dayKey(date = new Date()): string {
-  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return seoulDayKey(date);
 }

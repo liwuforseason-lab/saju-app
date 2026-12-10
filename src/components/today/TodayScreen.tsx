@@ -8,8 +8,11 @@ import BirthFields, { EMPTY_BIRTH, type BirthValue } from "@/components/board/Bi
 import BottomTabs from "@/components/kid/BottomTabs";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
+import InputPrivacyNote from "@/components/site/InputPrivacyNote";
 import ShareActions from "@/components/share/ShareActions";
 import { PRODUCTS, dayKey, reportPath } from "@/lib/products";
+import { seoulToday } from "@/lib/seoul-date";
+import { validateBirth } from "@/lib/birth-validation";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 
 const BAND_TIP: Record<string, string[]> = {
@@ -71,6 +74,17 @@ export default function TodayScreen() {
 
   const draw = useCallback(async () => {
     if (!engine) return;
+    const invalid = validateBirth({
+      calendar: birth.calendar,
+      leap: birth.calendar === "lunar" ? birth.leap : false,
+      year: birth.year,
+      month: birth.month,
+      day: birth.day,
+    });
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -105,6 +119,7 @@ export default function TodayScreen() {
   const today = result?.today ?? null;
   const tips = today ? BAND_TIP[today.band.tone] ?? BAND_TIP.mid : [];
   const tip = tips[(result?.solar.day ?? 1) % tips.length];
+  const todayLabel = seoulToday();
 
   return (
     <>
@@ -113,11 +128,7 @@ export default function TodayScreen() {
 
         <section className="page-hero">
           <p className="page-hero__kicker">
-            {new Intl.DateTimeFormat("ko-KR", {
-              month: "long",
-              day: "numeric",
-              weekday: "long",
-            }).format(new Date())}
+            {todayLabel.label} {todayLabel.weekday}
           </p>
           <h1>
             오늘 하루, <em>기운이 어디로 흐를까요?</em>
@@ -146,6 +157,7 @@ export default function TodayScreen() {
               onChange={(patch) => setBirth((prev) => ({ ...prev, ...patch }))}
               idPrefix="today"
             />
+            <InputPrivacyNote />
             {filledFromSaved ? (
               <p className="hint hint--saved">
                 저장된 내 사주로 채워 뒀어요. 그대로 눌러도 되고, 다른 사람 사주를 볼 땐
@@ -207,10 +219,10 @@ export default function TodayScreen() {
               {note ? <p className="hint">{note}</p> : null}
               <ShareActions
                 title={`오늘의 운세 ${today?.score ?? ""}점 — 달서당`}
-                description={`오늘의 일진 ${today?.ganja ?? ""} · ${today?.band.label ?? ""}. ${result.input.name || "나"}의 오늘 흐름을 확인해 봐!`}
+                description={`오늘의 일진 ${today?.ganja ?? ""} · ${today?.band.label ?? ""}. 달서당에서 내 오늘 운세를 확인해 보세요.`}
                 getUrl={() => `${window.location.origin}/today`}
                 kakaoLabel="카톡으로 오늘 운세 공유"
-                copyLabel="링크 복사"
+                copyLabel="서비스 링크 복사"
                 buttonTitle="내 오늘 운세 보기"
               />
               <div className="report-actions" style={{ marginTop: 12 }}>

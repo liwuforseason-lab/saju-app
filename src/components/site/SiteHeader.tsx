@@ -1,6 +1,7 @@
 import Link from "next/link";
 import AuthChip from "@/components/auth/AuthChip";
-import { BRAND, NAV } from "@/lib/brand";
+import DesktopNav from "@/components/site/DesktopNav";
+import { BRAND } from "@/lib/brand";
 import BrandMark from "@/components/site/BrandMark";
 
 interface Props {
@@ -28,6 +29,7 @@ export default function SiteHeader({ back = false, backHref = "/", title }: Prop
           {title ? <small>{title}</small> : null}
         </span>
       </Link>
+      <DesktopNav className="site-head__nav" />
       <div className="site-head__right">
         <AuthChip />
       </div>

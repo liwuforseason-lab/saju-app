@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { TIME_OPTIONS } from "@/lib/saju/time-options";
-import { YEAR_MAX, YEAR_MIN } from "@/lib/form";
+import { YEAR_MIN } from "@/lib/form";
+import { seoulToday } from "@/lib/seoul-date";
+import { daysInSolarMonth } from "@/lib/birth-validation";
 import type { NormalizedBirth } from "@/lib/validation";
 
 export type BirthValue = Pick<
@@ -14,9 +16,9 @@ export const EMPTY_BIRTH: BirthValue = {
   gender: "n",
   calendar: "solar",
   leap: false,
-  year: 2000,
-  month: 1,
-  day: 1,
+  year: 0,
+  month: 0,
+  day: 0,
   timeIndex: -1,
 };
 
@@ -29,17 +31,17 @@ interface Props {
 /** 닉네임을 제외한 생년월일 입력 (보드의 '나' 설정과 참여자 추가에 공용) */
 export default function BirthFields({ value, onChange, idPrefix = "bf" }: Props) {
   const lunar = value.calendar === "lunar";
-  const maxDay = lunar
-    ? 30
-    : new Date(value.year, value.month, 0).getDate();
-
-  useEffect(() => {
-    if (value.day > maxDay) onChange({ day: maxDay });
-  }, [maxDay, value.day, onChange]);
+  const maxDay = !value.year || !value.month
+    ? 31
+    : lunar
+      ? 30
+      : daysInSolarMonth(value.year, value.month);
+  const dayInvalid = value.day > 0 && value.day > maxDay;
 
   const years = useMemo(() => {
+    const lastYear = seoulToday().year;
     const list: number[] = [];
-    for (let y = YEAR_MAX; y >= YEAR_MIN; y -= 1) list.push(y);
+    for (let y = lastYear; y >= YEAR_MIN; y -= 1) list.push(y);
     return list;
   }, []);
 
@@ -111,6 +113,7 @@ export default function BirthFields({ value, onChange, idPrefix = "bf" }: Props)
               value={value.year}
               onChange={(event) => onChange({ year: Number(event.target.value) })}
             >
+              <option value={0}>연도</option>
               {years.map((year) => (
                 <option key={year} value={year}>
                   {year}
@@ -127,6 +130,7 @@ export default function BirthFields({ value, onChange, idPrefix = "bf" }: Props)
               value={value.month}
               onChange={(event) => onChange({ month: Number(event.target.value) })}
             >
+              <option value={0}>월</option>
               {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
                 <option key={month} value={month}>
                   {month}
@@ -140,18 +144,31 @@ export default function BirthFields({ value, onChange, idPrefix = "bf" }: Props)
               className="select"
               aria-label="태어난 날"
               id={`${idPrefix}-day`}
-              value={Math.min(value.day, maxDay)}
+              value={value.day}
+              disabled={!value.year || !value.month}
+              aria-invalid={dayInvalid || undefined}
               onChange={(event) => onChange({ day: Number(event.target.value) })}
             >
+              <option value={0}>일</option>
               {Array.from({ length: maxDay }, (_, i) => i + 1).map((day) => (
                 <option key={day} value={day}>
                   {day}
                 </option>
               ))}
+              {dayInvalid ? (
+                <option value={value.day}>{value.day}일 (없는 날짜)</option>
+              ) : null}
             </select>
             <span className="select-suffix">일</span>
           </div>
         </div>
+        {dayInvalid ? (
+          <p className="field__hint field__hint--warn" role="alert">
+            {lunar
+              ? `음력 ${value.month}월은 ${maxDay}일까지 있어요.`
+              : `${value.month}월 ${value.day}일은 달력에 없는 날짜예요. ${value.month}월은 ${maxDay}일까지 있어요.`}
+          </p>
+        ) : null}
       </div>
 
       <div className="field field--tight">

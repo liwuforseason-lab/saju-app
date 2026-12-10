@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import SiteFooter from "@/components/SiteFooter";
 import BrandMark from "@/components/site/BrandMark";
 import BottomTabs from "@/components/kid/BottomTabs";
+import ResumeLink from "@/components/saju/ResumeLink";
 import { productOf, reportPath } from "@/lib/products";
 import {
   RELATION_LABEL,
@@ -12,7 +13,6 @@ import {
 } from "@/lib/db-types";
 import type { BoardRow } from "@/lib/board";
 import { isSupabaseConfigured } from "@/lib/env";
-import { shareQueryFromInput } from "@/lib/form";
 import { getCurrentUser, getSupabaseServerClient } from "@/lib/supabase/server";
 import { deleteProfile, deleteReading } from "./actions";
 
@@ -205,18 +205,16 @@ export default async function MyPage() {
                 const profile = reading.profile_id
                   ? profileById.get(reading.profile_id)
                   : undefined;
-                const query = shareQueryFromInput(
-                  reading.input as {
-                    name?: string;
-                    gender?: string;
-                    calendar?: string;
-                    leap?: boolean;
-                    year: number;
-                    month: number;
-                    day: number;
-                    timeIndex?: number;
-                  },
-                );
+                const readingInput = reading.input as {
+                  name?: string;
+                  gender?: string;
+                  calendar?: string;
+                  leap?: boolean;
+                  year: number;
+                  month: number;
+                  day: number;
+                  timeIndex?: number;
+                };
 
                 return (
                   <li className="saved-item" key={reading.id}>
@@ -242,7 +240,7 @@ export default async function MyPage() {
                       </p>
                     ) : null}
                     <div className="saved-item__actions">
-                      <Link href={`/saju?${query}`}>다시 보기 →</Link>
+                      <ResumeLink input={readingInput}>다시 보기 →</ResumeLink>
                       <form action={deleteReading}>
                         <input type="hidden" name="id" value={reading.id} />
                         <button className="btn--danger" type="submit">
@@ -272,16 +270,6 @@ export default async function MyPage() {
           {boardRows.length ? (
             <ul className="saved-list">
               {boardRows.map((board) => {
-                const query = shareQueryFromInput({
-                  name: board.owner_name,
-                  gender: board.owner_gender,
-                  calendar: board.owner_calendar,
-                  leap: board.owner_is_leap_month,
-                  year: board.owner_birth_year,
-                  month: board.owner_birth_month,
-                  day: board.owner_birth_day,
-                  timeIndex: board.owner_birth_time_index,
-                });
                 return (
                   <li className="saved-item" key={board.id}>
                     <div className="saved-item__top">
@@ -296,7 +284,7 @@ export default async function MyPage() {
                       {board.share_slug}
                     </span>
                     <div className="saved-item__actions">
-                      <Link href={`/board?${query}&b=${board.id}`}>
+                      <Link href={`/board?b=${board.id}`}>
                         보드 열기 →
                       </Link>
                     </div>

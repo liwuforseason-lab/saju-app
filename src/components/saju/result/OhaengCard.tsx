@@ -12,6 +12,10 @@ export default function OhaengCard({ engine, result }: Props) {
   const grown = useGrow();
   const o = result.ohaeng;
   const strongCount = o.counts[o.strongest];
+  const formatPercent = (value: number) =>
+    Number.isInteger(value)
+      ? `${value}`
+      : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
 
   const notes: string[] = [];
   if (o.missing.length) {
@@ -68,7 +72,7 @@ export default function OhaengCard({ engine, result }: Props) {
                 />
               </div>
               <span className="ohaeng-row__val">
-                {o.counts[elem]}개 · {percent}%
+                {o.counts[elem]}개 · {formatPercent(percent)}%
               </span>
             </div>
           );
@@ -80,6 +84,10 @@ export default function OhaengCard({ engine, result }: Props) {
           /* 문장 안의 오행 이름을 굵게 보여 주기 위해 첫 단어를 분리 */
           <p key={note}>{note}</p>
         ))}
+        <p className="hint">
+          비율은 {o.total}글자(천간·지지)를 오행별로 1개씩 센 값이라 합계 100%예요. 같은
+          개수는 항상 같은 비율로 보여 줍니다(소수 반올림으로 99.99%처럼 보일 수 있어요).
+        </p>
       </div>
     </article>
   );

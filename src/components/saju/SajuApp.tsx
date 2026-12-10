@@ -5,6 +5,7 @@ import AuthChip from "@/components/auth/AuthChip";
 import { useAuth } from "@/components/auth/useAuth";
 import { useMySaju } from "@/components/auth/useMySaju";
 import BrandMark from "@/components/site/BrandMark";
+import DesktopNav from "@/components/site/DesktopNav";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 import FormScreen from "@/components/saju/FormScreen";
 import IntroScreen from "@/components/saju/IntroScreen";
@@ -12,12 +13,17 @@ import LoadingScreen from "@/components/saju/LoadingScreen";
 import ResultScreen from "@/components/saju/ResultScreen";
 import {
   DEFAULT_FORM,
-  WEEK_LABELS,
   birthFromResult,
   formFromSearchParams,
   pad2,
   type FormState,
 } from "@/lib/form";
+import { seoulToday } from "@/lib/seoul-date";
+import { validateBirth, futureBirthMessage } from "@/lib/birth-validation";
+import {
+  readSajuDraft,
+  saveSajuDraft,
+} from "@/lib/browser-session";
 import { clearPendingSaju, peekPendingSaju, rememberPendingSaju, sameBirth } from "@/lib/my-saju";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 
@@ -50,11 +56,9 @@ function SajuFlow() {
   }, [result]);
 
   useEffect(() => {
-    const now = new Date();
+    const today = seoulToday();
     setDateLabel(
-      `${now.getFullYear()}.${pad2(now.getMonth() + 1)}.${pad2(now.getDate())} ${
-        WEEK_LABELS[now.getDay()]
-      }요일`,
+      `${today.year}.${pad2(today.month)}.${pad2(today.day)} ${today.weekday}요일`,
     );
   }, []);
 
@@ -73,6 +77,20 @@ function SajuFlow() {
 
   const runSaju = useCallback(
     async (nextForm: FormState, options?: { fromShareLink?: boolean; keepUrl?: boolean }) => {
+      // 계산 전에 입력을 먼저 검증합니다. (없는 날짜·미래 날짜를 조용히 바꾸지 않음)
+      const invalid = validateBirth({
+        calendar: nextForm.calendar,
+        leap: nextForm.calendar === "lunar" ? nextForm.leap : false,
+        year: nextForm.year,
+        month: nextForm.month,
+        day: nextForm.day,
+      });
+      if (invalid) {
+        setError(invalid);
+        setStep("form");
+        return;
+      }
+
       setBusy(true);
       setError(null);
       try {
@@ -87,19 +105,21 @@ function SajuFlow() {
           day: nextForm.day,
           timeIndex: nextForm.timeIndex,
         });
+
+        const future = futureBirthMessage(computed.solar);
+        if (future) {
+          setError(future);
+          setStep("form");
+          return;
+        }
+
         setEngine(Saju);
         setResult(computed);
         resultRef.current = computed;
         setForm(nextForm);
         setStep("loading");
-        if (!options?.keepUrl && !options?.fromShareLink) {
-          // 새로고침해도 같은 사주가 다시 보이도록 주소에 남깁니다.
-          try {
-            window.history.replaceState(null, "", `/saju?${Saju.toShareParams(computed)}`);
-          } catch {
-            /* 주소를 바꾸지 못해도 화면은 그대로 동작합니다. */
-          }
-        }
+        // 주소에는 출생정보를 넣지 않습니다. 새로고침 복원용으로만 브라우저에 담아 둡니다.
+        saveSajuDraft(nextForm);
         if (options?.fromShareLink) show("공유된 사주를 열었어요");
       } catch (caught) {
         setError(
@@ -115,17 +135,39 @@ function SajuFlow() {
     [show],
   );
 
-  // 공유 링크(?y=…&m=…&d=…)로 들어오면 자동 계산
+  // 주소에 실린 값(예전 공유 링크) 또는 새로고침 시 브라우저에 남긴 입력으로 화면을 잇습니다.
   useEffect(() => {
     if (sharedLinkHandled || search === null) return;
     setSharedLinkHandled(true);
-    if (!search) return;
 
-    const parsed = formFromSearchParams(new URLSearchParams(search));
-    if (!parsed) return;
+    const params = new URLSearchParams(search);
 
-    setForm(parsed);
-    void runSaju(parsed, { fromShareLink: true, keepUrl: true });
+    // 홈의 '내 사주팔자 바로 확인하기' 처럼 입력 폼으로 바로 들어오는 경우
+    if (params.get("start") === "form") {
+      try {
+        window.history.replaceState(null, "", "/saju");
+      } catch {
+        /* 주소를 바꾸지 못해도 폼은 그대로 엽니다. */
+      }
+      setStep("form");
+      return;
+    }
+
+    if (search) {
+      const parsed = formFromSearchParams(params);
+      if (parsed) {
+        setForm(parsed);
+        void runSaju(parsed, { fromShareLink: true, keepUrl: true });
+        return;
+      }
+    }
+
+    // 이 탭에 남긴 입력이 있으면(새로고침·뒤로가기·'다시 보기' 클릭) 그 사주를 그대로 보여 줍니다.
+    const draft = readSajuDraft();
+    if (draft) {
+      setForm(draft);
+      void runSaju(draft, { keepUrl: true });
+    }
   }, [search, runSaju, sharedLinkHandled]);
 
   // 로그인한 상태로 들어오면 저장된 내 사주를 폼에 채워 둡니다.
@@ -185,11 +227,7 @@ function SajuFlow() {
         resultRef.current = computed;
         setForm(pending);
         setStep("result");
-        try {
-          window.history.replaceState(null, "", `/saju?${Saju.toShareParams(computed)}`);
-        } catch {
-          /* 주소를 바꾸지 못해도 됩니다. */
-        }
+        saveSajuDraft(pending);
       } catch {
         /* 계산이 안 되면 저장도 건너뜁니다. */
       }
@@ -246,6 +284,7 @@ function SajuFlow() {
             <BrandMark className="brand__mark" />
             <span className="brand__text">달서당</span>
           </button>
+          <DesktopNav className="topbar__nav" />
           <div className="topbar__right">
             <span className="topbar__date">{dateLabel}</span>
             <AuthChip onLoginIntent={rememberForLogin} />

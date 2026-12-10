@@ -11,8 +11,9 @@ export default function PillarsCard({ engine, result }: Props) {
   // 한국 만세력 표기: 왼쪽부터 시주 · 일주 · 월주 · 년주
   const order = ["hour", "day", "month", "year"] as const;
 
+  const yearPillar = result.pillars.year;
   const hintParts = [
-    `일간 ${result.dayGan}(${result.dayGanHanja}) · ${result.animal}띠`,
+    `일간 ${result.dayGan}(${result.dayGanHanja}) · ${yearPillar ? `${yearPillar.gan}${yearPillar.zhi}년 ` : ""}${result.animal}띠`,
   ];
   if (result.hasTime && result.pillars.hour) {
     hintParts.push(
@@ -109,7 +110,8 @@ export default function PillarsCard({ engine, result }: Props) {
       </div>
 
       <p className="hint hint--order">
-        왼쪽부터 <b>시주 · 일주 · 월주 · 년주</b> 순서예요.
+        왼쪽부터 <b>시주 · 일주 · 월주 · 년주</b> 순서예요. 띠는 태어난 해의 지지(년주) 기준이라
+        띠별 운세와 같은 띠로 보여요.
       </p>
 
       <p className="hint">{hintParts.join(" · ")}</p>

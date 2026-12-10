@@ -40,7 +40,7 @@ export default function ResultActions({ engine, result }: Props) {
   const savedBefore = sameBirth(saju, birth);
   const saved = savedBefore || status === "saved";
 
-  const shareLink = () => `${window.location.origin}/saju?${engine.toShareParams(result)}`;
+  const shareLink = () => `${window.location.origin}/saju`;
 
   const scrollToShare = () => {
     const target = document.getElementById("share-card");
@@ -90,9 +90,8 @@ export default function ResultActions({ engine, result }: Props) {
     setSharing(true);
     try {
       const outcome = await shareAnywhere({
-        title: `${result.input.name ? `${result.input.name} 님의` : "나의"} 사주 — 달서당`,
-        description:
-          engine.summaryText(result).split("\n")[0]?.slice(0, 90) ?? "내 사주팔자 풀이",
+        title: "달서당 — 만세력 사주 풀이",
+        description: "여덟 글자로 보는 내 사주와 오늘의 기운. 무료로 확인해 보세요.",
         link: shareLink(),
         buttonTitle: "내 사주도 보기",
       });

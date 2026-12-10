@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
-import { YEAR_MAX, YEAR_MIN } from "@/lib/form";
+import { YEAR_MIN } from "@/lib/form";
+import { seoulToday } from "@/lib/seoul-date";
+import { daysInSolarMonth, validateBirth } from "@/lib/birth-validation";
 import type { Compatibility, SajuEngine, SajuResult } from "@/lib/saju/types";
 
 interface Props {
@@ -12,24 +14,29 @@ interface Props {
 
 export default function GunghapCard({ engine, result }: Props) {
   const { show } = useToast();
-  const [year, setYear] = useState(2000);
-  const [month, setMonth] = useState(1);
-  const [day, setDay] = useState(1);
+  const [year, setYear] = useState(0);
+  const [month, setMonth] = useState(0);
+  const [day, setDay] = useState(0);
   const [outcome, setOutcome] = useState<{
     compatibility: Compatibility;
     partner: SajuResult;
   } | null>(null);
 
   const years = useMemo(() => {
+    const lastYear = seoulToday().year;
     const list: number[] = [];
-    for (let y = YEAR_MAX; y >= YEAR_MIN; y -= 1) list.push(y);
+    for (let y = lastYear; y >= YEAR_MIN; y -= 1) list.push(y);
     return list;
   }, []);
 
-  const maxDay = new Date(year, month, 0).getDate();
-  const safeDay = Math.min(day, maxDay);
+  const maxDay = year && month ? daysInSolarMonth(year, month) : 31;
 
   const run = () => {
+    const invalid = validateBirth({ calendar: "solar", leap: false, year, month, day });
+    if (invalid) {
+      show(invalid);
+      return;
+    }
     try {
       const partner = engine.computeSaju({
         name: "",
@@ -38,7 +45,7 @@ export default function GunghapCard({ engine, result }: Props) {
         leap: false,
         year,
         month,
-        day: safeDay,
+        day,
         timeIndex: -1,
       });
       setOutcome({ compatibility: engine.compatibility(result, partner), partner });
@@ -74,6 +81,7 @@ export default function GunghapCard({ engine, result }: Props) {
             value={year}
             onChange={(event) => setYear(Number(event.target.value))}
           >
+            <option value={0}>연도</option>
             {years.map((value) => (
               <option key={value} value={value}>
                 {value}
@@ -89,6 +97,7 @@ export default function GunghapCard({ engine, result }: Props) {
             value={month}
             onChange={(event) => setMonth(Number(event.target.value))}
           >
+            <option value={0}>월</option>
             {Array.from({ length: 12 }, (_, i) => i + 1).map((value) => (
               <option key={value} value={value}>
                 {value}
@@ -101,9 +110,11 @@ export default function GunghapCard({ engine, result }: Props) {
           <select
             className="select"
             aria-label="상대 태어난 날"
-            value={safeDay}
+            value={day}
+            disabled={!year || !month}
             onChange={(event) => setDay(Number(event.target.value))}
           >
+            <option value={0}>일</option>
             {Array.from({ length: maxDay }, (_, i) => i + 1).map((value) => (
               <option key={value} value={value}>
                 {value}

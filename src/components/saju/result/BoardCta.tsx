@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { birthFromResult } from "@/lib/form";
+import { saveBoardBirth } from "@/lib/browser-session";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 
 interface Props {
@@ -9,8 +11,9 @@ interface Props {
 }
 
 /** 결과 화면에서 바로 궁합 보드로 이어지는 카드 (바이럴 동선) */
-export default function BoardCta({ engine, result }: Props) {
-  const query = engine.toShareParams(result);
+export default function BoardCta({ result }: Props) {
+  // 주소에 생년월일을 넣지 않고, 이 탭의 브라우저 상태로만 넘깁니다.
+  const birth = birthFromResult(result);
 
   return (
     <article className="card board-cta reveal">
@@ -25,7 +28,11 @@ export default function BoardCta({ engine, result }: Props) {
         보드를 저장하면 <strong>카톡 초대 링크</strong>가 생기고, 링크를 받은
         친구는 로그인 없이 자기 이름과 생년월일만 넣어 바로 순위에 참여해요.
       </p>
-      <Link className="btn btn--primary btn--full" href={`/board?${query}`}>
+      <Link
+        className="btn btn--primary btn--full"
+        href="/board"
+        onClick={() => saveBoardBirth(birth)}
+      >
         내 궁합 보드 만들고 초대하기 <span className="btn__arrow">→</span>
       </Link>
       <p className="hint">

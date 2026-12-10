@@ -149,9 +149,13 @@ function ohaengLine(engine: SajuEngine, result: SajuResult): string {
   const missing = o.missing.length
     ? `사주 안에 ${o.missing.join("·")} 기운이 아예 없어요.`
     : `가장 약한 기운은 ${o.weakest}(${weakest.hanja})이에요.`;
+  const formatPercent = (value: number) =>
+    Number.isInteger(value)
+      ? `${value}%`
+      : `${value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "")}%`;
   return `오행 비율은 ${engine.ELEMS.map(
-    (elem) => `${elem} ${o.percent[elem]}%`,
-  ).join(" · ")}이고, ${o.strongest}(${strongest.hanja}) 기운이 가장 강해요. ${missing} ${o.strongest} 기운의 색과 습관을 일부러 멀리하고 ${o.weakest} 기운을 채워 주는 쪽으로 생활을 짜면 흐름이 부드러워져요.`;
+    (elem) => `${elem} ${formatPercent(o.percent[elem])}`,
+  ).join(" · ")}이고, ${o.strongest}(${strongest.hanja}) 기운이 가장 강해요. ${missing} 강한 ${o.strongest} 기운은 조금 덜 쓰고 ${o.weakest} 기운을 채워 주는 쪽으로 생활을 짜면 흐름이 부드러워져요.`;
 }
 
 /* --------------------------------------------------------------- 사주 심화 */
@@ -184,7 +188,7 @@ export function buildSajuReport(
       ],
       bullets: [
         `키워드: ${result.ilgan.keyword.join(", ")}`,
-        `기질: ${engine.ELEM_INFO[o.strongest].nature}`,
+        `기질: ${result.ilgan.title} — ${result.ilgan.oneLine}`,
         `강점 에너지: ${mainGroup}(${GROUP_SHORT[mainGroup]}) / 보완 에너지: ${lackGroup}(${GROUP_SHORT[lackGroup]})`,
       ],
     },
@@ -310,7 +314,7 @@ export function buildSajuReport(
       heading: `7. ${primaryYear.year}년 흐름`,
       paragraphs: [
         `${primaryYear.year}년은 ${primaryYear.ganja}(${primaryYear.ganjaHanja}) ${primaryYear.animal}의 해예요. 일간과의 관계는 **${primaryYear.sipsin}** — ${SIPSIN_THEME[primaryYear.sipsin] ?? "변화가 오는 시기"}예요.`,
-        `${primaryYear.text} ${primaryYear.zhiNote}`,
+        `${primaryYear.text} 올해의 지지 관계는 '${primaryYear.zhiNote}'로, ${primaryYear.yearNote ?? "한 해의 결을 차분히 지켜 보세요."}`,
       ],
       bullets: [
         `올해 지수 ${primaryYear.score}점 · ${primaryYear.band.label}`,
@@ -421,7 +425,7 @@ export function buildNewYearReport(
         }의 해예요. 내 일간과의 관계는 **${target?.sipsin ?? "상관"}** — ${
           SIPSIN_THEME[target?.sipsin ?? "상관"] ?? "재능이 밖으로 터지는 시기"
         }예요.`,
-        `${target?.text ?? ""} ${target?.zhiNote ?? ""}`,
+        `${target?.text ?? ""} 올해 지지와는 '${target?.zhiNote ?? "담백한 사이"}'로 이어져요. ${target?.yearNote ?? ""}`,
         previous
           ? `2026년이 ${previous.sipsin}의 해였다면, ${yearLabel}년은 ${target?.sipsin}의 해로 결이 한 번 바뀌어요. 지난해에 쌓아 둔 것을 '보여 주는' 쪽으로 힘이 옮겨 갑니다.`
           : "",
@@ -711,9 +715,9 @@ export function buildGunghapReport(
       paragraphs: [
         `${aPoss} 일간 ${a.dayGan}${josaWa(a.dayGan)} ${bPoss} 일간 ${b.dayGan}의 관계는 ${compat.ganText}`,
         `${aPoss} 일지 ${a.dayZhi}${josaWa(a.dayZhi)} ${bPoss} 일지 ${b.dayZhi}${josaEun(b.dayZhi)} ${compat.zhiText}.`,
-        compat.complement >= 60
-          ? `서로 부족한 기운을 채워 주는 비율이 ${compat.complement}%로 높아요. 함께 있으면 각자 혼자일 때보다 결정이 빨라지고, 생활의 리듬도 안정돼요.`
-          : `서로 채워 주는 기운은 ${compat.complement}% 정도예요. 비슷한 부분이 많아 편하지만, 부족한 부분은 둘이 함께 의식적으로 메워야 해요.`,
+        compat.complement >= 3
+          ? `서로 부족한 오행을 채워 주는 지점이 ${compat.complement}곳이나 돼요. 함께 있으면 각자 혼자일 때보다 결정이 빨라지고, 생활의 리듬도 안정돼요.`
+          : `서로 채워 주는 기운은 ${compat.complement}곳 정도예요. 비슷한 부분이 많아 편하지만, 부족한 부분은 둘이 함께 의식적으로 메워야 해요.`,
       ],
       bullets: [`궁합 점수 ${compat.score}점 · ${compat.label}`],
     },
@@ -771,7 +775,7 @@ export function buildGunghapReport(
       ],
       bullets: [
         `관계 온도 · ${compat.score}점 (${level})`,
-        `서로 채워 주는 비율 · ${compat.complement}%`,
+        `서로 채워 주는 지점 · ${compat.complement}곳`,
       ],
     },
     {
@@ -795,7 +799,7 @@ export function buildGunghapReport(
     chips: [
       { label: "궁합 점수", value: `${compat.score}점` },
       { label: "케미", value: compat.label },
-      { label: "보완", value: `${compat.complement}%` },
+      { label: "보완", value: `${compat.complement}곳` },
     ],
     previewParagraphs: [
       `${compat.ganText}`,
@@ -938,7 +942,7 @@ export function buildYeonwoonReport(
       heading: `${current?.year ?? 2026}년 총운`,
       paragraphs: [
         `${current?.ganja ?? "병오"}(${current?.ganjaHanja ?? "丙午"}) ${current?.animal ?? "말"}의 해. 일간과의 관계는 **${current?.sipsin ?? "식신"}** — ${SIPSIN_THEME[current?.sipsin ?? "식신"]}예요.`,
-        `${current?.text ?? ""} ${current?.zhiNote ?? ""}`,
+        `${current?.text ?? ""} 올해 지지와는 '${current?.zhiNote ?? "담백한 사이"}'로 이어져요. ${current?.yearNote ?? ""}`,
       ],
       bullets: [
         `연운 지수 ${current?.score ?? 60}점 · ${current?.band.label ?? "무난함"}`,

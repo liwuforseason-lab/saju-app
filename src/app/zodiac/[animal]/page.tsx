@@ -13,15 +13,14 @@ import {
   zodiacOf,
   type ZodiacPart,
 } from "@/lib/zodiac";
-
-export const revalidate = 1800;
+/**
+ * 상세도 같은 이유로 매 요청 한국 시간 '오늘'로 그림니다.
+ * (목록·상세·홈이 같은 날짜와 점수를 보여 주도록 통일)
+ */
+export const dynamic = "force-dynamic";
 
 interface Params {
   params: Promise<{ animal: string }>;
-}
-
-export function generateStaticParams() {
-  return ZODIAC.map((animal) => ({ animal: animal.key }));
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -161,8 +160,9 @@ export default async function ZodiacDetailPage({ params }: Params) {
           </p>
           <p>
             {animal.fullName}는{" "}
-            {animal.birthYears.slice(0, 6).join("년·")}년생이에요. 같은 띠라도 태어난
-            달·날·시에 따라 사주는 달라지니, 정확한 풀이는 생년월일을 넣고{" "}
+            {animal.birthYears.slice(0, 6).join("년·")}년생이에요. 사주에서는 한 해가 입춘(2월
+            4일경)에 바뀌므로, 1~2월 초에 태어났다면 앞 해의 띠로 볼 수 있어요. 같은 띠라도
+            태어난 달·날·시에 따라 사주는 달라지니, 정확한 풀이는 생년월일을 넣고{" "}
             <Link href="/saju">만세력 사주 풀이</Link>에서 확인해 보세요.
           </p>
         </section>
