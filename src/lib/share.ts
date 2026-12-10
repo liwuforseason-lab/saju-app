@@ -34,10 +34,11 @@ declare global {
 let sdkPromise: Promise<KakaoNamespace | null> | null = null;
 
 function initKakao(kakao: KakaoNamespace | undefined): KakaoNamespace | null {
-  if (!kakao?.Share) return null;
+  if (!kakao) return null;
   try {
     if (!kakao.isInitialized()) kakao.init(KAKAO_JS_KEY);
-    return kakao;
+    // Kakao.Share 는 init 이후에 붙습니다.
+    return kakao.Share ? kakao : null;
   } catch {
     return null;
   }
