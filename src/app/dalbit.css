@@ -1538,3 +1538,13 @@ body {
   color: #b0443c;
   font-weight: 600;
 }
+
+/* 사주 앱 상단 바: 넓은 화면에서는 메뉴가 들어가므로 날짜는 숨겨 한 줄로 유지 */
+.topbar__date {
+  white-space: nowrap;
+}
+@media (min-width: 900px) {
+  .topbar__date {
+    display: none;
+  }
+}
