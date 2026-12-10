@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BRAND, NAV } from "@/lib/brand";
 import BrandMark from "@/components/site/BrandMark";
+import { ADSENSE_CLIENT } from "@/lib/env";
 
 /** 모든 화면 아래에 붙는 공용 푸터 (브랜드·링크·광고·제휴 고지) */
 export default function SiteFooter() {
@@ -28,8 +29,12 @@ export default function SiteFooter() {
         재미로 보는 무료 사주·운세 서비스입니다.
         <br />
         이 사이트는 쿠팡 파트너스 활동의 일환으로 일정액의 수수료를 제공받습니다.
-        <br />
-        일부 페이지에는 구글 애드센스 광고가 게재됩니다.
+        {ADSENSE_CLIENT ? (
+          <>
+            <br />
+            일부 페이지에는 구글 애드센스 광고가 게재됩니다.
+          </>
+        ) : null}
       </p>
 
       <p className="site-foot__note">

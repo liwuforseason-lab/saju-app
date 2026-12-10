@@ -58,7 +58,7 @@ function SajuFlow() {
   useEffect(() => {
     const today = seoulToday();
     setDateLabel(
-      `${today.year}.${pad2(today.month)}.${pad2(today.day)} ${today.weekday}요일`,
+      `${today.year}.${pad2(today.month)}.${pad2(today.day)} ${today.weekday}`,
     );
   }, []);
 

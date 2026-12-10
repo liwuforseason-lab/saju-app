@@ -314,7 +314,7 @@ export function buildSajuReport(
       heading: `7. ${primaryYear.year}년 흐름`,
       paragraphs: [
         `${primaryYear.year}년은 ${primaryYear.ganja}(${primaryYear.ganjaHanja}) ${primaryYear.animal}의 해예요. 일간과의 관계는 **${primaryYear.sipsin}** — ${SIPSIN_THEME[primaryYear.sipsin] ?? "변화가 오는 시기"}예요.`,
-        `${primaryYear.text} 올해의 지지 관계는 '${primaryYear.zhiNote}'로, ${primaryYear.yearNote ?? "한 해의 결을 차분히 지켜 보세요."}`,
+        `${primaryYear.text} 올해의 지지 관계는 '${primaryYear.zhiNote}'예요. ${primaryYear.yearNote ?? "한 해의 결을 차분히 지켜 보세요."}`,
       ],
       bullets: [
         `올해 지수 ${primaryYear.score}점 · ${primaryYear.band.label}`,
@@ -425,7 +425,7 @@ export function buildNewYearReport(
         }의 해예요. 내 일간과의 관계는 **${target?.sipsin ?? "상관"}** — ${
           SIPSIN_THEME[target?.sipsin ?? "상관"] ?? "재능이 밖으로 터지는 시기"
         }예요.`,
-        `${target?.text ?? ""} 올해 지지와는 '${target?.zhiNote ?? "담백한 사이"}'로 이어져요. ${target?.yearNote ?? ""}`,
+        `${target?.text ?? ""} ${yearLabel}년 지지와는 '${target?.zhiNote ?? "담백한 사이"}'로 이어져요. ${target?.yearNote ?? ""}`.trim(),
         previous
           ? `2026년이 ${previous.sipsin}의 해였다면, ${yearLabel}년은 ${target?.sipsin}의 해로 결이 한 번 바뀌어요. 지난해에 쌓아 둔 것을 '보여 주는' 쪽으로 힘이 옮겨 갑니다.`
           : "",
