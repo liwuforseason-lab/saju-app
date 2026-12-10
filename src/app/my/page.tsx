@@ -285,7 +285,7 @@ export default async function MyPage() {
                     </div>
                     <span className="saved-item__meta">
                       {board.owner_name || "나"} ·{" "}
-                      {board.is_public ? "공개" : "비공개"} · 초대 코드{" "}
+                      {board.is_public ? "초대 링크 켜짐" : "초대 링크 꺼짐"} · 초대 코드{" "}
                       {board.share_slug}
                     </span>
                     <div className="saved-item__actions">
