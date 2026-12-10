@@ -37,7 +37,8 @@ export interface BoardPerson {
   serverId?: string;
   nickname: string;
   relation: BoardRelation;
-  birth: NormalizedBirth;
+  /** 초대 링크로 들어온 손님 화면에서는 생년월일을 받지 않습니다. */
+  birth?: NormalizedBirth;
   score: number;
   label: string;
   tag: string;
@@ -107,6 +108,35 @@ export function birthFromEntryRow(row: BoardEntryRow): NormalizedBirth {
     month: row.birth_month,
     day: row.birth_day,
     timeIndex: row.birth_time_index,
+  };
+}
+
+/** 초대 링크로 들어온 화면이 서버에서 받는 참여자 정보 (생년월일 없음) */
+export interface PublicEntryView {
+  id: string;
+  nickname: string;
+  relation: BoardRelation;
+  score: number;
+  label: string;
+  tag: string;
+  ganText: string;
+  zhiText: string;
+  advice: string[];
+}
+
+/** 서버가 계산을 마친 참여자 정보 → 화면용 인물 */
+export function personFromEntryView(view: PublicEntryView): BoardPerson {
+  return {
+    key: view.id,
+    serverId: view.id,
+    nickname: view.nickname,
+    relation: view.relation,
+    score: view.score,
+    label: view.label,
+    tag: view.tag,
+    ganText: view.ganText,
+    zhiText: view.zhiText,
+    advice: view.advice,
   };
 }
 
@@ -207,7 +237,8 @@ export function saveLocalEntries(
 
 /* --------------------------------------------------------------- display */
 
-export function birthText(birth: NormalizedBirth): string {
+export function birthText(birth?: NormalizedBirth): string {
+  if (!birth) return "";
   const cal = birth.calendar === "lunar" ? "음력" : "양력";
   const leap = birth.leap ? "(윤)" : "";
   const time =

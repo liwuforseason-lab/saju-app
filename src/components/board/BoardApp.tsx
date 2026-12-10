@@ -20,16 +20,26 @@ import {
   buildPerson,
   loadLocalEntries,
   ownerFromRow,
+  personFromEntryView,
   saveLocalEntries,
   sortByScore,
   type BoardEntryRow,
   type BoardPerson,
   type BoardRelation,
   type BoardRow,
+  type PublicEntryView,
 } from "@/lib/board";
 import { formFromSearchParams } from "@/lib/form";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 import type { NormalizedBirth } from "@/lib/validation";
+
+/** 초대 링크로 연 보드의 주인 요약 (생년월일 없이 화면에 필요한 값만) */
+interface GuestOwner {
+  name: string;
+  dayGan: string;
+  animal: string;
+  emoji: string;
+}
 
 function BoardScreen() {
   const router = useRouter();
@@ -46,7 +56,11 @@ function BoardScreen() {
   const [inviteSlug, setInviteSlug] = useState<string | null>(null);
   const [shareSlug, setShareSlug] = useState<string | null>(null);
   const [joinedName, setJoinedName] = useState<string | null>(null);
+  const [joinedBirth, setJoinedBirth] = useState<NormalizedBirth | null>(null);
   const [isOwner, setIsOwner] = useState(false);
+  const [guestOwner, setGuestOwner] = useState<GuestOwner | null>(null);
+  const [guestMode, setGuestMode] = useState(false);
+  const [loadingBoard, setLoadingBoard] = useState(false);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [savingBoard, setSavingBoard] = useState(false);
 
@@ -175,29 +189,62 @@ function BoardScreen() {
 
   /* ------------------------------------------------- 2) 저장된 보드 불러오기 */
   useEffect(() => {
-    if (!boardId || !engine) return;
+    if (!boardId) return;
     let alive = true;
+    setLoadingBoard(true);
 
     (async () => {
       try {
-        const response = await fetch(`/api/boards/${boardId}`, { cache: "no-store" });
-        const data = (await response.json()) as {
-          board?: BoardRow;
-          entries?: BoardEntryRow[];
-          isOwner?: boolean;
-          message?: string;
-        };
+        // 초대 링크로 들어온 경우에만 손님 자격으로 엽니다(번호만으로는 열리지 않음).
+        const query = inviteSlug ? `?invite=${encodeURIComponent(inviteSlug)}` : "";
+        const response = await fetch(`/api/boards/${boardId}${query}`, {
+          cache: "no-store",
+        });
+        const data = (await response.json().catch(() => null)) as
+          | {
+              board?: Partial<BoardRow> & { id: string };
+              owner?: GuestOwner;
+              entries?: BoardEntryRow[] | PublicEntryView[];
+              isOwner?: boolean;
+              message?: string;
+            }
+          | null;
 
         if (!alive) return;
 
-        if (!response.ok || !data.board) {
+        if (!response.ok || !data?.board) {
           setBoardError(
-            data.message ?? "보드를 불러오지 못했어요. 링크를 다시 확인해 주세요.",
+            data?.message ?? "보드를 불러오지 못했어요. 링크를 다시 확인해 주세요.",
           );
           return;
         }
 
-        const serverOwner = ownerFromRow(data.board);
+        setBoardError(null);
+        setBoardTitle(data.board.title ?? "");
+        setShareSlug(data.board.share_slug ?? null);
+
+        // 초대받은 손님: 서버가 계산해 둔 결과만 받습니다(생년월일 없음).
+        if (!data.isOwner && data.owner) {
+          setGuestOwner(data.owner);
+          setGuestMode(true);
+          setOwner(null);
+          setMe(null);
+          setIsOwner(false);
+          setPeople(
+            sortByScore(
+              ((data.entries ?? []) as PublicEntryView[]).map(personFromEntryView),
+            ),
+          );
+          return;
+        }
+
+        if (!engine) return;
+        if (!data.owner && !("owner_birth_year" in data.board)) {
+          setBoardError("보드를 열 수 없어요. 초대 링크로 다시 들어와 주세요.");
+          return;
+        }
+
+        const serverOwner = ownerFromRow(data.board as BoardRow);
         let meResult: SajuResult;
         try {
           meResult = engine.computeSaju(serverOwner);
@@ -206,7 +253,7 @@ function BoardScreen() {
           return;
         }
 
-        const rows = data.entries ?? [];
+        const rows = (data.entries ?? []) as BoardEntryRow[];
         const mapped = rows.map((row) =>
           buildPerson(engine, meResult, {
             nickname: row.nickname,
@@ -220,21 +267,23 @@ function BoardScreen() {
         );
 
         if (!alive) return;
+        setGuestOwner(null);
+        setGuestMode(false);
         setOwner(serverOwner);
         setMe(meResult);
-        setBoardTitle(data.board.title ?? "");
-        setShareSlug(data.board.share_slug ?? null);
         setIsOwner(Boolean(data.isOwner));
         setPeople(sortByScore(mapped));
       } catch {
         if (alive) setBoardError("보드를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+      } finally {
+        if (alive) setLoadingBoard(false);
       }
     })();
 
     return () => {
       alive = false;
     };
-  }, [boardId, engine]);
+  }, [boardId, engine, inviteSlug]);
 
   /* ------------------------------------- 3) 이 브라우저에만 있던 참여자 합치기 */
   useEffect(() => {
@@ -246,9 +295,10 @@ function BoardScreen() {
 
     setPeople((prev) => {
       const seen = new Set(
-        prev.map(
-          (person) =>
-            `${person.nickname}|${person.birth.calendar}|${person.birth.year}-${person.birth.month}-${person.birth.day}`,
+        prev.map((person) =>
+          person.birth
+            ? `${person.nickname}|${person.birth.calendar}|${person.birth.year}-${person.birth.month}-${person.birth.day}`
+            : `${person.nickname}|${person.key}`,
         ),
       );
 
@@ -282,11 +332,11 @@ function BoardScreen() {
       saveLocalEntries(
         owner,
         next
-          .filter((person) => !person.serverId)
+          .filter((person) => !person.serverId && person.birth)
           .map((person) => ({
             nickname: person.nickname,
             relation: person.relation,
-            birth: person.birth,
+            birth: person.birth as NormalizedBirth,
           })),
       );
     },
@@ -295,10 +345,13 @@ function BoardScreen() {
 
   const ranked = useMemo(() => sortByScore(people), [people]);
 
-  /** 1위와의 심화 케미 리포트로 넘길 쿼리 (무료) */
+  /** 1위와의 심화 케미 리포트로 넘길 쿼리 (무료) — 내 보드(주인 화면)에서만 */
   const deepReportHref = useMemo(() => {
     if (!owner || ranked.length === 0) return null;
+    if (boardId && !isOwner) return null;
+    if (guestMode) return null;
     const top = ranked[0];
+    if (!top.birth) return null;
     const q = new URLSearchParams();
     q.set("n", owner.name || "나");
     q.set("g", owner.gender);
@@ -317,7 +370,7 @@ function BoardScreen() {
     q.set("bd", String(top.birth.day));
     if (top.birth.timeIndex >= 0) q.set("bt", String(top.birth.timeIndex));
     return `/report/gunghap?${q.toString()}`;
-  }, [owner, ranked]);
+  }, [owner, ranked, boardId, isOwner, guestMode]);
 
   /** 저장 전(로컬) 보드는 이 화면을 연 사람이 주인입니다. */
   const viewerIsOwner = boardId ? isOwner : true;
@@ -375,7 +428,10 @@ function BoardScreen() {
 
   /* ------------------------------------------------------------ 사람 추가 */
   const addPerson = async () => {
-    if (!engine || !me || !owner) return;
+    const guestInvite = Boolean(inviteSlug) && !viewerIsOwner;
+    // 내 보드에서는 내 사주(me)가 있어야 점수를 계산합니다.
+    // 초대받은 손님은 보드 주인의 사주 없이 서버가 계산해 줍니다.
+    if (!guestInvite && (!engine || !me || !owner)) return;
 
     const nickname = addName.trim();
     if (!nickname) {
@@ -398,6 +454,7 @@ function BoardScreen() {
       people.some(
         (person) =>
           person.nickname === nickname &&
+          person.birth &&
           person.birth.year === birth.year &&
           person.birth.month === birth.month &&
           person.birth.day === birth.day,
@@ -407,27 +464,29 @@ function BoardScreen() {
       return;
     }
 
-    let person: BoardPerson;
-    try {
-      person = buildPerson(engine, me, {
-        nickname,
-        relation: addRelation,
-        birth,
-      });
-    } catch (caught) {
-      show(
-        caught instanceof Error
-          ? caught.message
-          : "생년월일을 다시 확인해 주세요.",
-      );
-      return;
+    let person: BoardPerson | null = null;
+    // 손님 화면은 서버가 계산한 결과를 그대로 받으므로 여기서 미리 계산하지 않습니다.
+    if (!guestInvite && engine && me) {
+      try {
+        person = buildPerson(engine, me, {
+          nickname,
+          relation: addRelation,
+          birth,
+        });
+      } catch (caught) {
+        show(
+          caught instanceof Error
+            ? caught.message
+            : "생년월일을 다시 확인해 주세요.",
+        );
+        return;
+      }
     }
 
     setAdding(true);
     try {
       // 초대 링크로 들어온 사람은 로그인 없이도 서버 보드에 참여합니다.
       // 저장된 내 보드에 내가 추가할 때는 로그인 세션으로 저장합니다.
-      const guestInvite = Boolean(inviteSlug) && !viewerIsOwner;
       const ownerSave =
         Boolean(boardId) && configured && Boolean(user) && viewerIsOwner;
       const endpoint = guestInvite
@@ -451,29 +510,53 @@ function BoardScreen() {
           return;
         }
 
-        person = buildPerson(engine, me, {
-          nickname: data.entry.nickname,
-          relation: data.entry.relation,
-          birth: birthFromEntryRow(data.entry),
-          key: data.entry.id,
-          serverId: data.entry.id,
-          score: data.entry.compat_score,
-          label: data.entry.compat_label,
-        });
-
-        if (guestInvite) setJoinedName(data.entry.nickname);
+        if (guestInvite) {
+          const score = data.entry.compat_score ?? 0;
+          person = {
+            key: data.entry.id,
+            serverId: data.entry.id,
+            nickname: data.entry.nickname,
+            relation: data.entry.relation,
+            score,
+            label: data.entry.compat_label ?? "",
+            tag: data.entry.compat_tag ?? "",
+            ganText: "",
+            zhiText: "",
+            advice: [],
+            birth,
+          };
+          setJoinedName(data.entry.nickname);
+          setJoinedBirth(birth);
+        } else if (engine && me) {
+          person = buildPerson(engine, me, {
+            nickname: data.entry.nickname,
+            relation: data.entry.relation,
+            birth: birthFromEntryRow(data.entry),
+            key: data.entry.id,
+            serverId: data.entry.id,
+            score: data.entry.compat_score,
+            label: data.entry.compat_label,
+          });
+        }
       }
 
-      const next = people.some((entry) => entry.key === person.key)
+      if (!person) {
+        show("보드에 추가하지 못했어요. 잠시 후 다시 시도해 주세요.");
+        return;
+      }
+
+      const added = person;
+
+      const next = people.some((entry) => entry.key === added.key)
         ? sortByScore(
-            people.map((entry) => (entry.key === person.key ? person : entry)),
+            people.map((entry) => (entry.key === added.key ? added : entry)),
           )
-        : sortByScore([...people, person]);
+        : sortByScore([...people, added]);
       setPeople(next);
       persistLocal(next);
 
-      const rank = next.findIndex((entry) => entry.key === person.key) + 1;
-      show(`${nickname} 님을 ${rank}위에 올렸어요 · ${person.tag}`);
+      const rank = next.findIndex((entry) => entry.key === added.key) + 1;
+      show(`${nickname} 님을 ${rank}위에 올렸어요 · ${added.tag}`);
 
       setAddName("");
       setAddRelation("friend");
@@ -637,10 +720,24 @@ function BoardScreen() {
   /* ---------------------------------------------------------------- 렌더 */
   /** 마운트 후 URL 쿼리를 읽기 전에는 보드 종류를 알 수 없어 아무것도 그리지 않습니다. */
   const routeReady = search !== null;
-  const emptyBoard = !owner || !me;
+  const emptyBoard = !guestOwner && (!owner || !me);
+  const center: GuestOwner | null = guestOwner
+    ? guestOwner
+    : me
+      ? {
+          name: owner?.name ?? "",
+          dayGan: me.dayGan,
+          animal: me.animal,
+          emoji: me.ilgan.emoji,
+        }
+      : null;
   const displayTitle =
     boardTitle ||
-    (owner?.name ? `${owner.name} 님의 궁합 보드` : "내 궁합 보드");
+    (owner?.name
+      ? `${owner.name} 님의 궁합 보드`
+      : guestOwner?.name
+        ? `${guestOwner.name} 님의 궁합 보드`
+        : "내 궁합 보드");
 
   const joinedPerson = joinedName
     ? ranked.find((person) => person.nickname === joinedName) ?? null
@@ -648,17 +745,18 @@ function BoardScreen() {
   const joinedRank = joinedPerson
     ? ranked.findIndex((person) => person.key === joinedPerson.key) + 1
     : 0;
-  const myBoardHref = joinedPerson
+  const myBoardBirth = joinedPerson?.birth ?? joinedBirth;
+  const myBoardHref = myBoardBirth
     ? (() => {
         const q = new URLSearchParams();
-        q.set("n", joinedPerson.nickname);
-        if (joinedPerson.birth.gender !== "n") q.set("g", joinedPerson.birth.gender);
-        q.set("cal", joinedPerson.birth.calendar);
-        q.set("y", String(joinedPerson.birth.year));
-        q.set("m", String(joinedPerson.birth.month));
-        q.set("d", String(joinedPerson.birth.day));
-        if (joinedPerson.birth.leap) q.set("leap", "1");
-        if (joinedPerson.birth.timeIndex >= 0) q.set("t", String(joinedPerson.birth.timeIndex));
+        if (joinedName) q.set("n", joinedName);
+        if (myBoardBirth.gender !== "n") q.set("g", myBoardBirth.gender);
+        q.set("cal", myBoardBirth.calendar);
+        q.set("y", String(myBoardBirth.year));
+        q.set("m", String(myBoardBirth.month));
+        q.set("d", String(myBoardBirth.day));
+        if (myBoardBirth.leap) q.set("leap", "1");
+        if (myBoardBirth.timeIndex >= 0) q.set("t", String(myBoardBirth.timeIndex));
         return `/board?${q.toString()}`;
       })()
     : "/board";
@@ -706,13 +804,17 @@ function BoardScreen() {
           </div>
         ) : null}
 
-        {inviteLoading && emptyBoard ? (
+        {inviteLoading || (loadingBoard && emptyBoard) ? (
           <section className="card">
             <p className="body">초대 링크를 확인하는 중이에요…</p>
           </section>
         ) : null}
 
-        {routeReady && emptyBoard && !inviteLoading && !(inviteSlug && boardError) ? (
+        {routeReady &&
+        emptyBoard &&
+        !inviteLoading &&
+        !loadingBoard &&
+        !(inviteSlug && boardError) ? (
           <section className="card board-setup">
             <div className="card__head">
               <h3>내 사주부터 알려주세요</h3>
@@ -756,6 +858,23 @@ function BoardScreen() {
           </section>
         ) : emptyBoard || !routeReady ? null : (
           <>
+            {!viewerIsOwner && guestOwner ? (
+              <section className="card board-invited">
+                <div className="card__head">
+                  <h3>초대받은 보드예요</h3>
+                  <span className="card__sub">로그인 없이 참여</span>
+                </div>
+                <p className="body">
+                  <strong>{guestOwner.name || "친구"}</strong> 님이 보낸 궁합 초대
+                  링크로 들어왔어요. 여기 보이는 건 {guestOwner.name || "친구"} 님의
+                  보드이고, 내 사주는 아래에서 직접 넣습니다.
+                </p>
+                <p className="board-saved-note">
+                  내 보드를 따로 만들고 싶으면 <Link href="/board">내 궁합 보드 시작하기 →</Link>
+                </p>
+              </section>
+            ) : null}
+
             <section className="card board-hub">
               <div className="card__head">
                 <h3>
@@ -765,10 +884,10 @@ function BoardScreen() {
               </div>
 
               <HubMap
-                meName={owner?.name ?? ""}
-                dayGan={me.dayGan}
-                animal={me.animal}
-                emoji={me.ilgan.emoji}
+                meName={center?.name ?? ""}
+                dayGan={center?.dayGan ?? ""}
+                animal={center?.animal ?? ""}
+                emoji={center?.emoji ?? ""}
                 people={ranked}
               />
 
@@ -785,8 +904,8 @@ function BoardScreen() {
                 />
               ) : (
                 <p className="board-saved-note">
-                  초대 링크로 들어왔어요. 아래에서 내 닉네임과 생년월일을 넣으면
-                  바로 순위에 참여돼요. 로그인은 필요 없어요.
+                  아래에서 내 닉네임과 생년월일을 넣으면 바로 순위에 참여돼요. 로그인은
+                  필요 없어요.
                 </p>
               )}
 
@@ -871,7 +990,7 @@ function BoardScreen() {
                   id="add-name"
                   type="text"
                   maxLength={12}
-                  placeholder="예: 지우, 우리 엄마, 최우제"
+                  placeholder="예: 지우, 우리 엄마, 단짝 친구"
                   value={addName}
                   onChange={(event) => setAddName(event.target.value)}
                 />
@@ -935,7 +1054,7 @@ function BoardScreen() {
                   <span className="card__sub">지금 {joinedRank}위</span>
                 </div>
                 <p className="body">
-                  {owner?.name || "친구"} 님과 {joinedPerson.nickname} 님의 궁합은{" "}
+                  {center?.name || "친구"} 님과 {joinedPerson.nickname} 님의 궁합은{" "}
                   <strong>{joinedPerson.score}점</strong> · {joinedPerson.tag}. 이 보드에서{" "}
                   <strong>{joinedRank}위</strong>예요.
                 </p>
@@ -955,6 +1074,7 @@ function BoardScreen() {
                 onDelete={deletePerson}
                 deletingKey={deletingKey}
                 canDeletePerson={(person) => !person.serverId || Boolean(user)}
+                showBirth={viewerIsOwner}
               />
               {!viewerIsOwner ? (
                 <p className="hint" style={{ marginTop: 10 }}>

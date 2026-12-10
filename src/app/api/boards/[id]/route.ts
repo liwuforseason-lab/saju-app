@@ -1,17 +1,69 @@
 import { NextResponse } from "next/server";
 import { jsonError, readJsonBody } from "@/lib/api";
+import {
+  chemistryTag,
+  ownerFromRow,
+  birthFromEntryRow,
+  type BoardRelation,
+  type BoardRow,
+  type BoardEntryRow,
+} from "@/lib/board";
 import { isSupabaseConfigured } from "@/lib/env";
+import { computeSaju, Saju } from "@/lib/saju";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { asString, isRecord } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/boards/:id — 초대 링크로 여는 보드 화면.
- * 공개(is_public) 보드는 로그인 없이도 읽을 수 있습니다(RLS 정책).
+ * 초대 링크 없이 보드 번호만으로 남의 보드를 여는 일이 없도록,
+ * 주인이 아니면 반드시 그 보드의 초대 코드(share_slug)를 함께 받습니다.
+ */
+function boardInviteSlug(request: Request): string {
+  const value = new URL(request.url).searchParams.get("invite") ?? "";
+  return value.trim();
+}
+
+/** 손님에게는 생년월일·계정 아이디를 빼고, 계산이 끝난 궁합 결과만 보냅니다. */
+function guestEntryView(board: BoardRow, rows: BoardEntryRow[]) {
+  const me = computeSaju(ownerFromRow(board));
+  return rows.map((row) => {
+    let ganText = "";
+    let zhiText = "";
+    let advice: string[] = [];
+    try {
+      const partner = computeSaju(birthFromEntryRow(row));
+      const compat = Saju.compatibility(me, partner);
+      ganText = compat.ganText;
+      zhiText = compat.zhiText;
+      advice = compat.advice;
+    } catch {
+      /* 계산할 수 없는 예전 기록은 빈 설명으로 보냅니다. */
+    }
+    const score = row.compat_score ?? 0;
+    return {
+      id: row.id,
+      nickname: row.nickname,
+      relation: row.relation as BoardRelation,
+      score,
+      label: row.compat_label ?? "",
+      tag: row.compat_tag ?? chemistryTag(score),
+      ganText,
+      zhiText,
+      advice,
+    };
+  });
+}
+
+/**
+ * GET /api/boards/:id
+ * - 보드 주인(로그인): 보드 전체 + 참여자 원본
+ * - 초대받은 손님(?invite=초대코드): 보드 이름·주인 요약 + 궁합 결과만 (생년월일 제외)
+ * - 그 외: 403 — 번호만 아는 사람이 남의 보드를 열 수 없습니다.
  */
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!isSupabaseConfigured) {
@@ -23,16 +75,15 @@ export async function GET(
   }
 
   const { id } = await params;
-  const supabase = await getSupabaseServerClient();
-  if (!supabase) {
-    return jsonError(503, "supabase_not_configured", "저장 기능을 준비 중이에요.");
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
+    return jsonError(503, "supabase_not_configured", "보드를 준비 중이에요.");
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const supabase = await getSupabaseServerClient();
+  const user = supabase ? (await supabase.auth.getUser()).data.user : null;
 
-  const { data: board, error } = await supabase
+  const { data: boardData, error } = await admin
     .from("compatibility_boards")
     .select("*")
     .eq("id", id)
@@ -41,11 +92,24 @@ export async function GET(
   if (error) {
     return jsonError(500, "read_failed", "보드를 불러오지 못했어요.");
   }
-  if (!board) {
+  if (!boardData) {
     return jsonError(404, "not_found", "보드를 찾지 못했어요. 링크를 다시 확인해 주세요.");
   }
 
-  const { data: entries, error: entriesError } = await supabase
+  const board = boardData as BoardRow;
+  const isOwner = Boolean(user && user.id === board.user_id);
+  const invite = boardInviteSlug(request);
+  const viaInvite = Boolean(invite) && invite === board.share_slug && board.is_public;
+
+  if (!isOwner && !viaInvite) {
+    return jsonError(
+      403,
+      "owner_only",
+      "이 보드는 주인만 볼 수 있어요. 초대 링크로 다시 들어와 주세요.",
+    );
+  }
+
+  const { data: entryData, error: entriesError } = await admin
     .from("board_entries")
     .select("*")
     .eq("board_id", id)
@@ -56,12 +120,33 @@ export async function GET(
     return jsonError(500, "read_failed", "참여자 목록을 불러오지 못했어요.");
   }
 
-  const row = board as { user_id: string };
+  const rows = (entryData ?? []) as BoardEntryRow[];
 
+  if (isOwner) {
+    return NextResponse.json({
+      board,
+      entries: rows,
+      isOwner: true,
+      viewerId: user?.id ?? null,
+    });
+  }
+
+  const me = computeSaju(ownerFromRow(board));
   return NextResponse.json({
-    board,
-    entries: entries ?? [],
-    isOwner: Boolean(user && user.id === row.user_id),
+    board: {
+      id: board.id,
+      title: board.title,
+      share_slug: board.share_slug,
+      owner_name: board.owner_name,
+    },
+    owner: {
+      name: board.owner_name,
+      dayGan: me.dayGan,
+      animal: me.animal,
+      emoji: me.ilgan.emoji,
+    },
+    entries: guestEntryView(board, rows),
+    isOwner: false,
     viewerId: user?.id ?? null,
   });
 }

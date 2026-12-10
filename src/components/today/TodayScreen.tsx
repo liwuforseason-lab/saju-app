@@ -113,7 +113,7 @@ export default function TodayScreen() {
                 id="today-name"
                 type="text"
                 maxLength={12}
-                placeholder="예: 무아"
+                placeholder="예: 지우"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />

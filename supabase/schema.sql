@@ -189,11 +189,14 @@ create policy "saju_readings_delete_own"
   using (auth.uid() = user_id);
 
 -- ---------- compatibility_boards ----------
--- 공개 보드는 초대 링크로 누구나 읽을 수 있고, 수정·삭제는 주인만 가능합니다.
+-- 2026-12-10: 공개 보드라도 목록/원본을 anon 이 직접 읽지 못하게 바꿨습니다.
+-- 초대 링크 화면은 서버(service role)가 생년월일을 빼고 필요한 값만 내려 줍니다.
+-- 수정·삭제는 주인만 가능합니다.
 drop policy if exists "boards_select_public_or_own" on public.compatibility_boards;
-create policy "boards_select_public_or_own"
+drop policy if exists "boards_select_own" on public.compatibility_boards;
+create policy "boards_select_own"
   on public.compatibility_boards for select
-  using (is_public = true or auth.uid() = user_id);
+  using (auth.uid() = user_id);
 
 drop policy if exists "boards_insert_own" on public.compatibility_boards;
 create policy "boards_insert_own"
@@ -212,27 +215,31 @@ create policy "boards_delete_own"
   using (auth.uid() = user_id);
 
 -- ---------- board_entries ----------
--- 공개 보드의 참여자 목록은 누구나 읽을 수 있습니다(초대 링크 화면).
+-- 2026-12-10: 참여자 원본(생년월일 포함)은 로그인한 본인과 보드 주인만 읽습니다.
+-- 초대 링크로 들어온 손님은 서버가 계산한 결과만 받습니다.
 drop policy if exists "board_entries_select_public_or_own" on public.board_entries;
-create policy "board_entries_select_public_or_own"
+drop policy if exists "board_entries_select_own_or_board_owner" on public.board_entries;
+create policy "board_entries_select_own_or_board_owner"
   on public.board_entries for select
   using (
-    exists (
+    user_id = auth.uid()
+    or exists (
       select 1 from public.compatibility_boards b
       where b.id = board_entries.board_id
-        and (b.is_public = true or b.user_id = auth.uid())
+        and b.user_id = auth.uid()
     )
   );
 
--- 추가는 로그인 사용자가 공개 보드에 자기 이름으로만 (남의 보드에도 참여 가능)
+-- 추가는 내 보드에만 (초대 링크 손님은 서버가 대신 넣습니다)
 drop policy if exists "board_entries_insert_participant" on public.board_entries;
-create policy "board_entries_insert_participant"
+drop policy if exists "board_entries_insert_own" on public.board_entries;
+create policy "board_entries_insert_own"
   on public.board_entries for insert
   with check (
     user_id = auth.uid()
     and exists (
       select 1 from public.compatibility_boards b
-      where b.id = board_entries.board_id and b.is_public = true
+      where b.id = board_entries.board_id and b.user_id = auth.uid()
     )
   );
 

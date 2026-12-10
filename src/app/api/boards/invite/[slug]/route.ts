@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/api";
 import { isSupabaseConfigured } from "@/lib/env";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/boards/invite/[slug]
  * 초대 링크(share_slug)로 보드를 엽니다. 공개 보드는 로그인 없이 읽을 수 있습니다.
+ * 응답에는 보드 화면에 필요한 값만 담습니다(주인 생년월일·계정 아이디는 보내지 않음).
  */
 export async function GET(
   _request: Request,
@@ -22,18 +24,17 @@ export async function GET(
   }
 
   const { slug } = await params;
-  const supabase = await getSupabaseServerClient();
-  if (!supabase) {
+  const admin = getSupabaseAdminClient();
+  if (!admin) {
     return jsonError(503, "supabase_not_configured", "저장 기능을 준비 중이에요.");
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const supabase = await getSupabaseServerClient();
+  const user = supabase ? (await supabase.auth.getUser()).data.user : null;
 
-  const { data: board, error } = await supabase
+  const { data: board, error } = await admin
     .from("compatibility_boards")
-    .select("*")
+    .select("id, user_id, share_slug, title, owner_name, is_public")
     .eq("share_slug", slug)
     .maybeSingle();
 
@@ -42,7 +43,14 @@ export async function GET(
   }
 
   const row = board as
-    | { id: string; user_id: string; is_public: boolean }
+    | {
+        id: string;
+        user_id: string;
+        share_slug: string;
+        title: string;
+        owner_name: string;
+        is_public: boolean;
+      }
     | null;
   const isOwner = Boolean(user && row && user.id === row.user_id);
 
@@ -54,5 +62,13 @@ export async function GET(
     );
   }
 
-  return NextResponse.json({ board: row, isOwner, viewerId: user?.id ?? null });
+  return NextResponse.json({
+    board: {
+      id: row.id,
+      title: row.title,
+      share_slug: row.share_slug,
+      owner_name: row.owner_name,
+    },
+    isOwner,
+  });
 }

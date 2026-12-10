@@ -67,8 +67,13 @@ export async function POST(
     user_id: string;
   };
 
-  if (!owner.is_public && owner.user_id !== auth.user.id) {
-    return jsonError(403, "board_private", "비공개 보드예요.");
+  // 내 보드에만 사람을 추가합니다. 초대받은 손님은 초대 링크 API 로 참여합니다.
+  if (owner.user_id !== auth.user.id) {
+    return jsonError(
+      403,
+      "board_not_mine",
+      "내 보드에만 사람을 추가할 수 있어요. 초대 링크로 들어온 경우에는 초대 링크 화면에서 참여해 주세요.",
+    );
   }
 
   try {

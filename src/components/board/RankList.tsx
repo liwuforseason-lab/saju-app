@@ -13,9 +13,17 @@ interface Props {
   deletingKey: string | null;
   /** 서버에 저장된 남의 항목은 로그인한 사용자만 지울 수 있습니다. */
   canDeletePerson: (person: BoardPerson) => boolean;
+  /** 내 보드(주인 화면)에서만 생년월일을 함께 보여 줍니다. */
+  showBirth?: boolean;
 }
 
-export default function RankList({ people, onDelete, deletingKey, canDeletePerson }: Props) {
+export default function RankList({
+  people,
+  onDelete,
+  deletingKey,
+  canDeletePerson,
+  showBirth = false,
+}: Props) {
   const [expanded, setExpanded] = useState<string | null>(null);
 
   if (people.length === 0) {
@@ -55,7 +63,8 @@ export default function RankList({ people, onDelete, deletingKey, canDeletePerso
                 </span>
                 <span className="rank-item__tag">{person.tag}</span>
                 <span className="rank-item__meta">
-                  {RELATION_LABEL[person.relation]} · {birthText(person.birth)} ·{" "}
+                  {RELATION_LABEL[person.relation]}
+                  {showBirth && person.birth ? ` · ${birthText(person.birth)}` : ""} ·{" "}
                   {person.label}
                 </span>
               </button>
