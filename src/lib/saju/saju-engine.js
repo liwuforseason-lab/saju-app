@@ -777,9 +777,11 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
     var an = a.input.name ? a.input.name + ' 님' : '내', bn = b.input.name ? b.input.name + ' 님' : '상대';
     var anS = an + josa(an, '이', '가'), bnS = bn + josa(bn, '이', '가');
     var ganScore = 0, ganText = '';
+    var anTo = an === '내' ? '내게' : an + '에게';
+    var bnTo = bn === '상대' ? '상대에게' : bn + '에게';
     if (ea === eb) { ganScore = 5; ganText = '같은 기운을 가진 닮은꼴 — 말하지 않아도 통하는 사이예요.'; }
-    else if (GENERATES[ea] === eb) { ganScore = 10; ganText = anS + ' ' + bn + '에게 기운을 보태주는 관계예요. 한쪽이 자연스럽게 더 챙기게 돼요.'; }
-    else if (GENERATES[eb] === ea) { ganScore = 10; ganText = bnS + ' ' + an + '에게 힘이 되어주는 관계예요.'; }
+    else if (GENERATES[ea] === eb) { ganScore = 10; ganText = anS + ' ' + bnTo + ' 기운을 보태주는 관계예요. 한쪽이 자연스럽게 더 챙기게 돼요.'; }
+    else if (GENERATES[eb] === ea) { ganScore = 10; ganText = bnS + ' ' + anTo + ' 힘이 되어주는 관계예요.'; }
     else if (CONTROLS[ea] === eb) { ganScore = -3; ganText = '서로 주도권을 잡으려는 긴장이 있어요. 역할을 나누면 오히려 강해져요.'; }
     else { ganScore = -3; ganText = '한쪽이 다른 쪽에 눌리는 느낌이 들 수 있어요. 표현을 자주 나누세요.'; }
 
