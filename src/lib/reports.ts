@@ -109,6 +109,14 @@ const josaEun = (word: string) => (hasBatchim(word) ? "은" : "는");
 const josaIga = (word: string) => (hasBatchim(word) ? "이" : "가");
 const josaWa = (word: string) => (hasBatchim(word) ? "과" : "와");
 const josaEul = (word: string) => (hasBatchim(word) ? "을" : "를");
+/** '로/으로' — 받침이 없거나 ㄹ 받침이면 '로' */
+const josaRo = (word: string) => {
+  const ch = word.trim().slice(-1);
+  const code = ch.charCodeAt(0);
+  if (!Number.isFinite(code) || code < 0xac00 || code > 0xd7a3) return "로";
+  const jong = (code - 0xac00) % 28;
+  return jong === 0 || jong === 8 ? "로" : "으로";
+};
 
 function pick<T>(list: T[], seed: number, offset = 0): T {
   return list[(seed + offset) % list.length];
@@ -182,7 +190,7 @@ export function buildSajuReport(
       heading: "1. 타고난 나 — " + result.ilgan.title,
       paragraphs: [
         `${result.ilgan.oneLine}. ${result.ilgan.desc}`,
-        `일간 ${result.dayGan}(${result.dayGanHanja}) · 일지 ${result.dayZhi}(${result.dayZhiHanja})로 보면, 겉으로 드러나는 성격과 속마음이 모두 ${result.ilgan.keyword.join(
+        `일간 ${result.dayGan}(${result.dayGanHanja}) · 일지 ${result.dayZhi}(${result.dayZhiHanja})${josaRo(result.dayZhi)} 보면, 겉으로 드러나는 성격과 속마음이 모두 ${result.ilgan.keyword.join(
           "·",
         )} 쪽으로 기울어 있어요. ${strengthLine(result)}`,
       ],
@@ -246,7 +254,7 @@ export function buildSajuReport(
         result.fortune.work.text,
         `${o.strongest}(${engine.ELEM_INFO[o.strongest].hanja}) 기운이 강한 사람은 ${
           engine.ELEM_INFO[o.strongest].keyword
-        } 기운이 살아 있는 일에서 성과가 나요. 반대로 ${lackGroup}(${GROUP_SHORT[lackGroup]}) 에너지가 약해서, 그 영역을 대신 채워 주는 동료나 도구를 곁에 두면 훨씬 수월해져요.`,
+        }의 결이 살아 있는 일에서 성과가 나요. 반대로 ${lackGroup}(${GROUP_SHORT[lackGroup]}) 에너지가 약해서, 그 영역을 대신 채워 주는 동료나 도구를 곁에 두면 훨씬 수월해져요.`.replace(" · ", "·").replace("·의", "의"),
       ],
       bullets: jobBuckets.map((job) => `추천 분야 · ${job}`),
     },
