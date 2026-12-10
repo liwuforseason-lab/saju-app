@@ -253,8 +253,8 @@ export function buildSajuReport(
       paragraphs: [
         result.fortune.work.text,
         `${o.strongest}(${engine.ELEM_INFO[o.strongest].hanja}) 기운이 강한 사람은 ${
-          engine.ELEM_INFO[o.strongest].keyword
-        }의 결이 살아 있는 일에서 성과가 나요. 반대로 ${lackGroup}(${GROUP_SHORT[lackGroup]}) 에너지가 약해서, 그 영역을 대신 채워 주는 동료나 도구를 곁에 두면 훨씬 수월해져요.`.replace(" · ", "·").replace("·의", "의"),
+          engine.ELEM_INFO[o.strongest].keyword.replace(/\s*·\s*/g, "·")
+        }의 결이 살아 있는 일에서 성과가 나요. 반대로 ${lackGroup}(${GROUP_SHORT[lackGroup]}) 에너지가 약해서, 그 영역을 대신 채워 주는 동료나 도구를 곁에 두면 훨씬 수월해져요.`,
       ],
       bullets: jobBuckets.map((job) => `추천 분야 · ${job}`),
     },
