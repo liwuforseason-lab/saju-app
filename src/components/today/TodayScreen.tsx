@@ -7,6 +7,7 @@ import BirthFields, { EMPTY_BIRTH, type BirthValue } from "@/components/board/Bi
 import BottomTabs from "@/components/kid/BottomTabs";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
+import ShareActions from "@/components/share/ShareActions";
 import { PRODUCTS, dayKey, reportPath } from "@/lib/products";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 
@@ -175,6 +176,14 @@ export default function TodayScreen() {
               </div>
               <p className="today-tip">💡 {tip}</p>
               {note ? <p className="hint">{note}</p> : null}
+              <ShareActions
+                title={`오늘의 운세 ${today?.score ?? ""}점 — 달서당`}
+                description={`오늘의 일진 ${today?.ganja ?? ""} · ${today?.band.label ?? ""}. ${result.input.name || "나"}의 오늘 흐름을 확인해 봐!`}
+                getUrl={() => `${window.location.origin}/today`}
+                kakaoLabel="카톡으로 오늘 운세 공유"
+                copyLabel="링크 복사"
+                buttonTitle="내 오늘 운세 보기"
+              />
               <div className="report-actions" style={{ marginTop: 12 }}>
                 <button
                   className="btn btn--soft btn--sm"

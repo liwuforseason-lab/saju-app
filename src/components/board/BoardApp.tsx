@@ -9,6 +9,7 @@ import BottomTabs from "@/components/kid/BottomTabs";
 import { useAuth } from "@/components/auth/useAuth";
 import SiteFooter from "@/components/SiteFooter";
 import BrandMark from "@/components/site/BrandMark";
+import ShareActions from "@/components/share/ShareActions";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 import BirthFields, { EMPTY_BIRTH, type BirthValue } from "./BirthFields";
 import HubMap from "./HubMap";
@@ -42,6 +43,9 @@ function BoardScreen() {
   const [search, setSearch] = useState<string | null>(null);
   const [boardId, setBoardId] = useState<string | null>(null);
   const [boardTitle, setBoardTitle] = useState("");
+  const [inviteSlug, setInviteSlug] = useState<string | null>(null);
+  const [shareSlug, setShareSlug] = useState<string | null>(null);
+  const [joinedName, setJoinedName] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState(false);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [savingBoard, setSavingBoard] = useState(false);
@@ -56,14 +60,62 @@ function BoardScreen() {
   const [adding, setAdding] = useState(false);
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const [promptSave, setPromptSave] = useState(false);
+  const [inviteLoading, setInviteLoading] = useState(false);
 
   /* ---------------------------------------------- 0) URL 쿼리 읽기(마운트 후) */
   useEffect(() => {
     const query = window.location.search.replace(/^\?/, "");
     setSearch(query);
-    const id = new URLSearchParams(query).get("b");
+    const params = new URLSearchParams(query);
+    const id = params.get("b");
     if (id) setBoardId(id);
+    const invite = params.get("invite");
+    if (invite && invite.trim()) setInviteSlug(invite.trim());
   }, []);
+
+  /* ------------------------------------- 0-1) 초대 링크(slug) → 보드 열기 */
+  useEffect(() => {
+    if (!inviteSlug) return;
+    let alive = true;
+    setInviteLoading(true);
+
+    (async () => {
+      try {
+        const response = await fetch(
+          `/api/boards/invite/${encodeURIComponent(inviteSlug)}`,
+          { cache: "no-store" },
+        );
+        const data = (await response.json().catch(() => null)) as
+          | { board?: BoardRow; message?: string }
+          | null;
+
+        if (!alive) return;
+
+        if (!response.ok || !data?.board) {
+          setBoardError(
+            data?.message ??
+              "초대 링크를 열지 못했어요. 링크가 만료됐는지 확인해 주세요.",
+          );
+          return;
+        }
+
+        setBoardError(null);
+        setShareSlug(data.board.share_slug);
+        setBoardTitle(data.board.title ?? "");
+        setBoardId(data.board.id);
+      } catch {
+        if (alive) {
+          setBoardError("초대 링크를 열지 못했어요. 잠시 후 다시 시도해 주세요.");
+        }
+      } finally {
+        if (alive) setInviteLoading(false);
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, [inviteSlug]);
 
   /* ------------------------------------------------ 1) 엔진 + URL의 내 사주 */
   useEffect(() => {
@@ -171,6 +223,7 @@ function BoardScreen() {
         setOwner(serverOwner);
         setMe(meResult);
         setBoardTitle(data.board.title ?? "");
+        setShareSlug(data.board.share_slug ?? null);
         setIsOwner(Boolean(data.isOwner));
         setPeople(sortByScore(mapped));
       } catch {
@@ -186,6 +239,8 @@ function BoardScreen() {
   /* ------------------------------------- 3) 이 브라우저에만 있던 참여자 합치기 */
   useEffect(() => {
     if (!engine || !me || !owner) return;
+    // 초대 링크로 연 보드는 서버 기록만 보여 줍니다(이 브라우저 기록과 섞지 않음).
+    if (inviteSlug) return;
     const stored = loadLocalEntries(owner);
     if (stored.length === 0) return;
 
@@ -282,9 +337,21 @@ function BoardScreen() {
     };
     try {
       const computed = engine.computeSaju(birth);
+      const keepBoardId = viewerIsOwner ? boardId : null;
       setOwner(birth);
       setMe(computed);
       setSetupError(null);
+
+      if (!viewerIsOwner) {
+        // 친구 보드에서 나만의 보드를 새로 시작하는 경우
+        setBoardId(null);
+        setBoardTitle("");
+        setShareSlug(null);
+        setInviteSlug(null);
+        setIsOwner(true);
+        setJoinedName(null);
+        setPeople([]);
+      }
 
       const q = new URLSearchParams();
       if (birth.name) q.set("n", birth.name);
@@ -295,8 +362,9 @@ function BoardScreen() {
       q.set("d", String(birth.day));
       if (birth.leap) q.set("leap", "1");
       if (birth.timeIndex >= 0) q.set("t", String(birth.timeIndex));
-      const target = `/board?${q.toString()}${boardId ? `&b=${boardId}` : ""}`;
+      const target = `/board?${q.toString()}${keepBoardId ? `&b=${keepBoardId}` : ""}`;
       window.history.replaceState(null, "", target);
+      if (!viewerIsOwner) setSearch(q.toString());
       show("내 궁합 보드를 열었어요. 친구를 추가해 보세요!");
     } catch (caught) {
       setSetupError(
@@ -357,15 +425,25 @@ function BoardScreen() {
 
     setAdding(true);
     try {
-      // 로그인 + 저장된 보드라면 서버에 남겨 친구들과 함께 봅니다.
-      if (boardId && configured && user) {
-        const response = await fetch(`/api/boards/${boardId}/entries`, {
+      // 초대 링크로 들어온 사람은 로그인 없이도 서버 보드에 참여합니다.
+      // 저장된 내 보드에 내가 추가할 때는 로그인 세션으로 저장합니다.
+      const guestInvite = Boolean(inviteSlug) && !viewerIsOwner;
+      const ownerSave =
+        Boolean(boardId) && configured && Boolean(user) && viewerIsOwner;
+      const endpoint = guestInvite
+        ? `/api/boards/invite/${encodeURIComponent(inviteSlug as string)}/entries`
+        : ownerSave
+          ? `/api/boards/${boardId}/entries`
+          : null;
+
+      if (endpoint) {
+        const response = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ nickname, relation: addRelation, birth }),
         });
         const data = (await response.json().catch(() => null)) as
-          | { entry?: BoardEntryRow; message?: string }
+          | { entry?: BoardEntryRow; message?: string; reused?: boolean }
           | null;
 
         if (!response.ok || !data?.entry) {
@@ -382,9 +460,15 @@ function BoardScreen() {
           score: data.entry.compat_score,
           label: data.entry.compat_label,
         });
+
+        if (guestInvite) setJoinedName(data.entry.nickname);
       }
 
-      const next = sortByScore([...people, person]);
+      const next = people.some((entry) => entry.key === person.key)
+        ? sortByScore(
+            people.map((entry) => (entry.key === person.key ? person : entry)),
+          )
+        : sortByScore([...people, person]);
       setPeople(next);
       persistLocal(next);
 
@@ -428,16 +512,16 @@ function BoardScreen() {
   };
 
   /* ------------------------------------------------------- 보드 저장/공유 */
-  const saveBoard = async () => {
-    if (!owner) return;
+  const saveBoard = async (): Promise<BoardRow | null> => {
+    if (!owner) return null;
 
     if (!configured) {
       setPromptSave(true);
-      return;
+      return null;
     }
     if (!user) {
       setPromptSave(true);
-      return;
+      return null;
     }
 
     setSavingBoard(true);
@@ -453,12 +537,13 @@ function BoardScreen() {
 
       if (!response.ok || !data?.board) {
         show(data?.message ?? "보드를 저장하지 못했어요.");
-        return;
+        return null;
       }
 
       const newId = data.board.id;
       setBoardId(newId);
       setBoardTitle(data.board.title ?? "");
+      setShareSlug(data.board.share_slug ?? null);
       setIsOwner(true);
 
       const q = new URLSearchParams(search ?? "");
@@ -502,14 +587,20 @@ function BoardScreen() {
       }
 
       show("보드를 저장했어요. 이제 친구들과 함께 채울 수 있어요.");
+      return data.board;
     } catch {
       show("보드를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      return null;
     } finally {
       setSavingBoard(false);
     }
   };
 
+  /** 저장된 보드는 짧은 초대 링크(slug), 아직 저장 전이면 생년월일 링크 */
   const inviteUrl = () => {
+    if (shareSlug) {
+      return `${window.location.origin}/board?invite=${shareSlug}`;
+    }
     if (!owner) return "";
     const q = new URLSearchParams();
     if (owner.name) q.set("n", owner.name);
@@ -524,33 +615,23 @@ function BoardScreen() {
     return `${window.location.origin}/board?${q.toString()}`;
   };
 
-  const copyInvite = async () => {
-    const url = inviteUrl();
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      show("초대 링크를 복사했어요. 친구에게 보내 보세요!");
-    } catch {
-      show("복사에 실패했어요. 주소창의 링크를 복사해 주세요.");
+  /**
+   * 초대 링크를 확보합니다. 아직 저장하지 않은 보드라면 먼저 저장해서
+   * 친구가 참여할 수 있는(=기록이 남는) 링크를 만듭니다.
+   */
+  const ensureInviteUrl = async (): Promise<string | null> => {
+    if (shareSlug) {
+      return `${window.location.origin}/board?invite=${shareSlug}`;
     }
-  };
-
-  const shareInvite = async () => {
-    const url = inviteUrl();
-    if (!url) return;
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: "내 사주 궁합 줄세우기",
-          text: "내 사주와 네 궁합, 몇 위인지 확인해 봐!",
-          url,
-        });
-        return;
-      } catch {
-        /* 취소 */
+    if (!owner) return null;
+    if (!boardId) {
+      const saved = await saveBoard();
+      if (saved?.share_slug) {
+        return `${window.location.origin}/board?invite=${saved.share_slug}`;
       }
+      return null;
     }
-    void copyInvite();
+    return inviteUrl() || null;
   };
 
   /* ---------------------------------------------------------------- 렌더 */
@@ -558,6 +639,27 @@ function BoardScreen() {
   const displayTitle =
     boardTitle ||
     (owner?.name ? `${owner.name} 님의 궁합 보드` : "내 궁합 보드");
+
+  const joinedPerson = joinedName
+    ? ranked.find((person) => person.nickname === joinedName) ?? null
+    : null;
+  const joinedRank = joinedPerson
+    ? ranked.findIndex((person) => person.key === joinedPerson.key) + 1
+    : 0;
+  const myBoardHref = joinedPerson
+    ? (() => {
+        const q = new URLSearchParams();
+        q.set("n", joinedPerson.nickname);
+        if (joinedPerson.birth.gender !== "n") q.set("g", joinedPerson.birth.gender);
+        q.set("cal", joinedPerson.birth.calendar);
+        q.set("y", String(joinedPerson.birth.year));
+        q.set("m", String(joinedPerson.birth.month));
+        q.set("d", String(joinedPerson.birth.day));
+        if (joinedPerson.birth.leap) q.set("leap", "1");
+        if (joinedPerson.birth.timeIndex >= 0) q.set("t", String(joinedPerson.birth.timeIndex));
+        return `/board?${q.toString()}`;
+      })()
+    : "/board";
 
   return (
     <>
@@ -602,7 +704,13 @@ function BoardScreen() {
           </div>
         ) : null}
 
-        {emptyBoard ? (
+        {inviteLoading && emptyBoard ? (
+          <section className="card">
+            <p className="body">초대 링크를 확인하는 중이에요…</p>
+          </section>
+        ) : null}
+
+        {emptyBoard && !inviteLoading && !(inviteSlug && boardError) ? (
           <section className="card board-setup">
             <div className="card__head">
               <h3>내 사주부터 알려주세요</h3>
@@ -644,7 +752,7 @@ function BoardScreen() {
               서버(Supabase)에 보관되고 초대 링크로 친구와 함께 볼 수 있어요.
             </p>
           </section>
-        ) : (
+        ) : emptyBoard ? null : (
           <>
             <section className="card board-hub">
               <div className="card__head">
@@ -662,14 +770,23 @@ function BoardScreen() {
                 people={ranked}
               />
 
-              <div className="share-actions board-share">
-                <button className="btn btn--soft" type="button" onClick={shareInvite}>
-                  초대 링크 공유
-                </button>
-                <button className="btn btn--soft" type="button" onClick={copyInvite}>
-                  링크 복사
-                </button>
-              </div>
+              {viewerIsOwner ? (
+                <ShareActions
+                  title={displayTitle}
+                  description={`${owner?.name || "내"} 님과 내 궁합, 몇 위인지 확인해 봐!`}
+                  getUrl={ensureInviteUrl}
+                  kakaoLabel="카톡으로 궁합 초대"
+                  copyLabel="초대 링크 복사"
+                  buttonTitle="내 궁합 순위 보기"
+                  emptyNote="보드를 저장하면 카톡 초대 링크가 생겨요. 아래에서 로그인하고 저장해 주세요."
+                  onNote={(message) => show(message)}
+                />
+              ) : (
+                <p className="board-saved-note">
+                  초대 링크로 들어왔어요. 아래에서 내 닉네임과 생년월일을 넣으면
+                  바로 순위에 참여돼요. 로그인은 필요 없어요.
+                </p>
+              )}
 
               {!boardId ? (
                 <div className="board-save">
@@ -787,17 +904,44 @@ function BoardScreen() {
                 onClick={addPerson}
                 disabled={adding}
               >
-                {adding ? "궁합 계산 중…" : "보드에 추가하기"}
+                {adding
+                  ? "궁합 계산 중…"
+                  : viewerIsOwner
+                    ? "보드에 추가하기"
+                    : "내 순위 확인하기"}
                 <span className="btn__arrow">→</span>
               </button>
 
-              {!configured || !user ? (
+              {viewerIsOwner && (!configured || !user) ? (
                 <p className="hint">
                   로그인 없이도 순위는 볼 수 있어요. 로그인하면 이 기록이 보드에 남아
                   친구들과 함께 보입니다.
                 </p>
               ) : null}
+              {!viewerIsOwner ? (
+                <p className="hint">
+                  로그인 없이도 참여돼요. 입력한 생년월일은 궁합 점수 계산에만 쓰이고,
+                  이 보드의 순위로 저장돼요.
+                </p>
+              ) : null}
             </section>
+
+            {joinedPerson ? (
+              <section className="card board-joined">
+                <div className="card__head">
+                  <h3>참여 완료!</h3>
+                  <span className="card__sub">지금 {joinedRank}위</span>
+                </div>
+                <p className="body">
+                  {owner?.name || "친구"} 님과 {joinedPerson.nickname} 님의 궁합은{" "}
+                  <strong>{joinedPerson.score}점</strong> · {joinedPerson.tag}. 이 보드에서{" "}
+                  <strong>{joinedRank}위</strong>예요.
+                </p>
+                <Link className="btn btn--primary btn--full" href={myBoardHref}>
+                  내 궁합 보드도 만들기 <span className="btn__arrow">→</span>
+                </Link>
+              </section>
+            ) : null}
 
             <section className="board-rank">
               <div className="mypage-section__head">
@@ -810,6 +954,11 @@ function BoardScreen() {
                 deletingKey={deletingKey}
                 canDeletePerson={(person) => !person.serverId || Boolean(user)}
               />
+              {!viewerIsOwner ? (
+                <p className="hint" style={{ marginTop: 10 }}>
+                  친구의 보드예요. <Link href={myBoardHref}>내 궁합 보드도 만들기 →</Link>
+                </p>
+              ) : null}
             </section>
 
             {deepReportHref ? (

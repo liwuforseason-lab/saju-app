@@ -18,15 +18,20 @@ export default function BoardCta({ engine, result }: Props) {
         <h3>
           궁합 줄세우기 <span className="card__small">宮合 Ranking</span>
         </h3>
-        <span className="card__sub">친구 초대</span>
+        <span className="card__sub">카톡 초대</span>
       </div>
       <p className="body">
         이 사주를 가운데 두고 친구·연인·최애의 궁합을 점수 순으로 줄 세워 보세요.
-        초대 링크를 보내면 친구가 직접 자기 순위를 확인할 수 있어요.
+        보드를 저장하면 <strong>카톡 초대 링크</strong>가 생기고, 링크를 받은
+        친구는 로그인 없이 자기 이름과 생년월일만 넣어 바로 순위에 참여해요.
       </p>
       <Link className="btn btn--primary btn--full" href={`/board?${query}`}>
-        내 궁합 보드 만들기 <span className="btn__arrow">→</span>
+        내 궁합 보드 만들고 초대하기 <span className="btn__arrow">→</span>
       </Link>
+      <p className="hint">
+        보드 화면 위쪽의 <b>카톡으로 궁합 초대</b> 버튼을 누르면 친구에게 바로
+        보낼 수 있어요.
+      </p>
     </article>
   );
 }
