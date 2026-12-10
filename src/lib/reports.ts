@@ -685,6 +685,16 @@ export function buildGunghapReport(
   const seed = seedOf(a) + seedOf(b);
   const aName = a.input.name || "나";
   const bName = b.input.name || "상대";
+  const aHasName = Boolean(a.input.name && a.input.name.trim());
+  const bHasName = Boolean(b.input.name && b.input.name.trim());
+  const aSub = aHasName ? `${aName} 님은` : "나는";
+  const bSub = bHasName ? `${bName} 님은` : "상대는";
+  const aGa = aHasName ? `${aName} 님이` : "내가";
+  const bGa = bHasName ? `${bName} 님이` : "상대가";
+  const aPoss = aHasName ? `${aName} 님의` : "내";
+  const bPoss = bHasName ? `${bName} 님의` : "상대의";
+  const aTo = aHasName ? `${aName} 님에게는` : "내게는";
+  const bTo = bHasName ? `${bName} 님에게는` : "상대에게는";
 
   const level =
     compat.score >= 85
@@ -699,8 +709,8 @@ export function buildGunghapReport(
     {
       heading: `1. 두 사람의 기본 케미 — ${level}`,
       paragraphs: [
-        `${aName} 님의 일간 ${a.dayGan}과 ${bName} 님의 일간 ${b.dayGan}의 관계는 ${compat.ganText}`,
-        `${aName} 님의 일지 ${a.dayZhi}${josaWa(a.dayZhi)} ${bName} 님의 일지 ${b.dayZhi}${josaEun(b.dayZhi)} ${compat.zhiText}.`,
+        `${aPoss} 일간 ${a.dayGan}${josaWa(a.dayGan)} ${bPoss} 일간 ${b.dayGan}의 관계는 ${compat.ganText}`,
+        `${aPoss} 일지 ${a.dayZhi}${josaWa(a.dayZhi)} ${bPoss} 일지 ${b.dayZhi}${josaEun(b.dayZhi)} ${compat.zhiText}.`,
         compat.complement >= 60
           ? `서로 부족한 기운을 채워 주는 비율이 ${compat.complement}%로 높아요. 함께 있으면 각자 혼자일 때보다 결정이 빨라지고, 생활의 리듬도 안정돼요.`
           : `서로 채워 주는 기운은 ${compat.complement}% 정도예요. 비슷한 부분이 많아 편하지만, 부족한 부분은 둘이 함께 의식적으로 메워야 해요.`,
@@ -710,7 +720,7 @@ export function buildGunghapReport(
     {
       heading: "2. 마음이 통하는 지점",
       paragraphs: [
-        `${aName} 님은 ${a.ilgan.keyword.join("·")}의 기질, ${bName} 님은 ${b.ilgan.keyword.join("·")}의 기질이에요. ${
+        `${aSub} ${a.ilgan.keyword.join("·")}의 기질, ${bSub} ${b.ilgan.keyword.join("·")}의 기질이에요. ${
           a.dayGan === b.dayGan
             ? "일간이 같아 보는 눈과 반응 속도가 비슷해요. 설명하지 않아도 통하는 대신, 같은 곳에서 같이 지치기 쉬워요."
             : compat.score >= 72
@@ -719,7 +729,7 @@ export function buildGunghapReport(
         }`,
         a.fortune.love.score === b.fortune.love.score
           ? `두 사람의 애정 표현 온도가 비슷해요. 서운함이 생기면 그대로 말해 주는 쪽이 오래 갑니다.`
-          : `${aName} 님이 ${a.fortune.love.score > b.fortune.love.score ? "애정 표현이 더 많은 쪽" : "표현이 적은 쪽"}이에요. 이 차이를 미리 알고 있으면 서운함이 줄어요.`,
+          : `${aGa} ${a.fortune.love.score > b.fortune.love.score ? "애정 표현이 더 많은 쪽" : "표현이 적은 쪽"}이에요. 이 차이를 미리 알고 있으면 서운함이 줄어요.`,
       ],
       bullets: [
         `${aName} · ${a.ilgan.oneLine}`,
@@ -729,7 +739,7 @@ export function buildGunghapReport(
     {
       heading: "3. 부딪히는 지점",
       paragraphs: [
-        `${aName} 님은 ${a.strength}, ${bName} 님은 ${b.strength}이에요. ${a.strength === b.strength ? "힘의 방향이 비슷해, 주도권을 잡으려는 순간 갈등이 오래 끌 수 있어요." : "에너지가 오가는 방식이 달라, 한쪽이 지칠 때 다른 쪽은 왜 힘든지 모를 수 있어요."} 갈등은 감정이 아니라 속도 차이에서 시작돼요.`,
+        `${aSub} ${a.strength}, ${bSub} ${b.strength}이에요. ${a.strength === b.strength ? "힘의 방향이 비슷해, 주도권을 잡으려는 순간 갈등이 오래 끌 수 있어요." : "에너지가 오가는 방식이 달라, 한쪽이 지칠 때 다른 쪽은 왜 힘든지 모를 수 있어요."} 갈등은 감정이 아니라 속도 차이에서 시작돼요.`,
       ],
       bullets: [
         `${a.input.name || "나"} — ${a.ilgan.weak[0]}`,
@@ -741,7 +751,7 @@ export function buildGunghapReport(
       heading: "4. 오래 가는 법",
       paragraphs: [
         compat.advice[1] ?? "고마움을 말로 표현해 주세요.",
-        `${aName} 님에게는 ${a.ohaeng.missing.length ? `${a.ohaeng.missing[0]} 기운` : `${a.ohaeng.weakest} 기운`}을 채워 주는 사람이 필요하고, ${bName} 님에게는 ${b.ohaeng.missing.length ? `${b.ohaeng.missing[0]} 기운` : `${b.ohaeng.weakest} 기운`}이 필요해요. 서로가 그 역할을 조금씩 맡아 주면 관계가 단단해져요.`,
+        `${aTo} ${a.ohaeng.missing.length ? `${a.ohaeng.missing[0]} 기운` : `${a.ohaeng.weakest} 기운`}을 채워 주는 사람이 필요하고, ${bTo} ${b.ohaeng.missing.length ? `${b.ohaeng.missing[0]} 기운` : `${b.ohaeng.weakest} 기운`}이 필요해요. 서로가 그 역할을 조금씩 맡아 주면 관계가 단단해져요.`,
       ],
       bullets: [
         `함께하면 좋은 것 · ${pick(["같이 걷기", "같이 배우기", "같이 요리하기", "짧은 여행"], seed, 2)}`,
@@ -757,7 +767,7 @@ export function buildGunghapReport(
             ? "같은 기운이 겹쳐 강점은 커지지만, 그 부분에서 부딪히면 크게 부딪혀요."
             : "서로 다른 기운이 보완되어, 한쪽이 흔들릴 때 다른 쪽이 중심을 잡아 줄 수 있어요."
         }`,
-        `${bName} 님이 특히 힘든 시기에는 ${aName} 님이 먼저 말을 걸어 주세요. 반대의 경우도 마찬가지예요.`,
+        `${bGa} 특히 힘든 시기에는 ${aGa} 먼저 말을 걸어 주세요. 반대의 경우도 마찬가지예요.`,
       ],
       bullets: [
         `관계 온도 · ${compat.score}점 (${level})`,
@@ -767,7 +777,7 @@ export function buildGunghapReport(
     {
       heading: "6. 한 줄 조언",
       paragraphs: [
-        `${aName} 님과 ${bName} 님은 ${
+        `${aHasName ? `${aName} 님과` : "나와"} ${bHasName ? `${bName} 님은` : "상대는"} ${
           compat.score >= 72
             ? "타고난 결이 잘 맞는 사이예요. 다만 잘 맞는다는 이유로 노력을 멈추면 금방 식어요. 작은 표현을 꾸준히 해 주세요."
             : "다른 결을 가진 두 사람이에요. 그래서 더 많은 대화가 필요하지만, 그만큼 서로에게 없는 것을 배울 수 있어요."
