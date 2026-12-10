@@ -1,7 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { copyToClipboard, shareAnywhere, type ShareOutcome } from "@/lib/share";
+import { useEffect, useState } from "react";
+import {
+  copyToClipboard,
+  loadKakaoSdk,
+  shareAnywhere,
+  type ShareOutcome,
+} from "@/lib/share";
 
 interface Props {
   title: string;
@@ -40,6 +45,11 @@ export default function ShareActions({
 }: Props) {
   const [busy, setBusy] = useState<"kakao" | "copy" | null>(null);
   const [note, setNote] = useState<string | null>(null);
+
+  // 버튼을 누르는 순간 바로 공유 창이 열리도록 SDK 를 미리 불러 둡니다.
+  useEffect(() => {
+    void loadKakaoSdk();
+  }, []);
 
   const tell = (message: string) => {
     setNote(message);
