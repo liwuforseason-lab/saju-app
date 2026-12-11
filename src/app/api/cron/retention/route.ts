@@ -16,8 +16,10 @@ function authorized(request: Request): boolean {
   const secret = (process.env.CRON_SECRET ?? "").trim();
   const header = request.headers.get("authorization") ?? "";
   const ua = request.headers.get("user-agent") ?? "";
+  // Vercel Cron 은 user-agent(vercel-cron/1.0)와 x-vercel-cron-schedule 헤더를 함께 보냅니다.
   const fromVercelCron =
-    request.headers.get("x-vercel-cron") !== null || ua.toLowerCase().includes("vercel-cron");
+    ua.toLowerCase().includes("vercel-cron") &&
+    request.headers.get("x-vercel-cron-schedule") !== null;
 
   if (secret) return header === `Bearer ${secret}` || fromVercelCron;
   // 비밀값이 없는 배포에서는 Vercel Cron 표식만 허용합니다.
