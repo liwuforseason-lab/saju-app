@@ -213,6 +213,15 @@ export default function GuidePage() {
         <article className="prose-card" id="faq">
           <h2>7. 자주 묻는 질문</h2>
           <details className="faq2">
+            <summary>로그인해서 저장하면 얼마나 보관되나요?</summary>
+            <p>
+              저장한 사주·풀이·궁합 보드는 마지막 저장(또는 로그인) 시점부터 <b>30일</b>{" "}
+              보관됩니다. 30일이 지나면 서버와 브라우저의 저장 정보가 지워지고 자동으로
+              로그아웃돼요. 기다리지 않고 지우려면 결과 화면이나 보관함의{" "}
+              <b>저장 삭제</b> 버튼을 누르면 됩니다.
+            </p>
+          </details>
+          <details className="faq2">
             <summary>태어난 시간을 모르면 어떻게 하나요?</summary>
             <p>
               시간을 비워 두고 봐도 괜찮아요. 시주를 제외한 6글자로 성격·오행·재물·

@@ -282,7 +282,35 @@ export interface CronPurgeResult {
   failed: number;
 }
 
-/** 모든 계정을 훑어 만료된 계정의 데이터를 지웁니다 (매일 1회 cron). */
+/** 계정이 가진 저장 데이터의 마지막 저장 시각(없으면 null). */
+async function lastSavedAt(admin: SupabaseClient, userId: string): Promise<number | null> {
+  const times: number[] = [];
+  for (const table of ["saju_profiles", "saju_readings", "compatibility_boards"] as const) {
+    try {
+      const column = table === "compatibility_boards" ? "created_at" : "updated_at";
+      const { data } = await admin
+        .from(table)
+        .select(column)
+        .eq("user_id", userId)
+        .order(column, { ascending: false })
+        .limit(1);
+      const row = ((data ?? []) as Record<string, string>[])[0];
+      const value = row?.[column];
+      const time = value ? Date.parse(value) : NaN;
+      if (Number.isFinite(time)) times.push(time);
+    } catch {
+      /* 테이블이 없거나 권한이 없으면 건너뜁니다. */
+    }
+  }
+  return times.length ? Math.max(...times) : null;
+}
+
+/**
+ * 모든 계정을 훑어 만료된 계정의 데이터를 지웁니다 (매일 1회 cron).
+ *
+ * 만료 시각 기록이 없는 예전 계정은 저장 데이터의 마지막 시각을 기준으로 30일을 계산해
+ * 기록해 두고, 이미 지났으면 함께 지웁니다. (정책 도입 전 데이터도 같은 규칙 적용)
+ */
 export async function purgeExpiredUsers(): Promise<CronPurgeResult> {
   const admin = getSupabaseAdminClient();
   if (!admin) throw new Error("서비스 롤 키가 없어 만료 정리를 실행할 수 없어요.");
@@ -297,7 +325,32 @@ export async function purgeExpiredUsers(): Promise<CronPurgeResult> {
     result.checked += users.length;
 
     for (const user of users) {
-      if (!retentionOf(user.user_metadata).expired) continue;
+      const info = retentionOf(user.user_metadata);
+
+      // 만료 기록이 없는 예전 계정 — 마지막 저장 시각과 정책 시행일 중 늦은 쪽부터
+      // 30일을 계산합니다. (정책 시작 전 데이터를 곧바로 지우지 않고 30일의 여유를 둠)
+      if (!info.expiresAt) {
+        const anchor = await lastSavedAt(admin, user.id);
+        if (anchor === null) continue;
+        const expires = Math.max(anchor + RETENTION_MS, Date.now() + RETENTION_MS);
+        const metadata = {
+          ...(user.user_metadata && typeof user.user_metadata === "object"
+            ? (user.user_metadata as Record<string, unknown>)
+            : {}),
+          [SAVED_AT_KEY]: new Date(anchor).toISOString(),
+          [EXPIRES_AT_KEY]: new Date(expires).toISOString(),
+        };
+        try {
+          await admin.auth.admin.updateUserById(user.id, { user_metadata: metadata });
+        } catch {
+          result.failed += 1;
+          continue;
+        }
+        if (expires > Date.now()) continue;
+      } else if (!info.expired) {
+        continue;
+      }
+
       result.expired += 1;
       try {
         const counts = await purgeExpiredUser(user);
