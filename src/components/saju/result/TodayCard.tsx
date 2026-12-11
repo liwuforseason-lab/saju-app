@@ -1,6 +1,7 @@
 "use client";
 
 import type { SajuResult } from "@/lib/saju/types";
+import ScoreBasis from "./ScoreBasis";
 
 export default function TodayCard({ result }: { result: SajuResult }) {
   const today = result.today;
@@ -31,6 +32,10 @@ export default function TodayCard({ result }: { result: SajuResult }) {
               </p>
             </div>
           </div>
+          <ScoreBasis
+            breakdown={today.breakdown}
+            label={`오늘 ${today.score}점`}
+          />
           <div className="lucky-row">
             <div className="lucky">
               <span

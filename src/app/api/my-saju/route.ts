@@ -1,6 +1,18 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { checkResultSize, jsonError, readJsonBody, requireUser } from "@/lib/api";
+import {
+  deleteSavedDataForUser,
+  EXPIRES_AT_KEY,
+  purgeExpiredUser,
+  RETENTION_DAYS,
+  RETENTION_EXPIRED_MESSAGE,
+  RETENTION_MS,
+  retentionDateLabel,
+  retentionExpiry,
+  retentionOf,
+  SAVED_AT_KEY,
+} from "@/lib/retention";
 import { computeSaju } from "@/lib/saju";
 import type { SajuProfileRow } from "@/lib/db-types";
 import { asString, isRecord, normalizeBirth, type NormalizedBirth } from "@/lib/validation";
@@ -30,6 +42,17 @@ function profileToSaju(profile: SajuProfileRow) {
   };
 }
 
+function retentionPayload(metadata: unknown) {
+  const info = retentionOf(metadata);
+  return {
+    days: RETENTION_DAYS,
+    savedAt: info.savedAt,
+    expiresAt: info.expiresAt,
+    expiresLabel: retentionDateLabel(info.expiresAt),
+    daysLeft: info.daysLeft,
+  };
+}
+
 function metadataProfileId(metadata: unknown): string | null {
   if (!isRecord(metadata)) return null;
   const value = metadata.my_profile_id;
@@ -54,12 +77,58 @@ async function findProfileById(
 export async function GET() {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
+  const { supabase, user } = auth;
 
-  const pointedId = metadataProfileId(auth.user.user_metadata);
+  /**
+   * 예전에 저장해 둔 계정은 만료 시각 기록이 없습니다.
+   * 그런 경우 프로필의 마지막 저장 시각(updated_at)을 기준으로 30일을 계산해 두고,
+   * 이미 지났으면 지금 정리합니다. (정책 시작 전 데이터도 같은 규칙 적용)
+   */
+  async function anchorIfMissing(profile: SajuProfileRow): Promise<Response | null> {
+    const info = retentionOf(user.user_metadata);
+    if (info.expiresAt) return null;
+
+    const anchor = Date.parse(profile.updated_at || profile.created_at);
+    if (!Number.isFinite(anchor)) return null;
+    const expires = anchor + RETENTION_MS;
+
+    if (expires <= Date.now()) {
+      await purgeExpiredUser(user, supabase).catch(() => null);
+      await supabase.auth.signOut().catch(() => null);
+      return NextResponse.json(
+        { error: "retention_expired", message: RETENTION_EXPIRED_MESSAGE },
+        { status: 401 },
+      );
+    }
+
+    const savedAtIso = new Date(anchor).toISOString();
+    const expiresIso = new Date(expires).toISOString();
+    try {
+      await supabase.auth.updateUser({
+        data: { [SAVED_AT_KEY]: savedAtIso, [EXPIRES_AT_KEY]: expiresIso },
+      });
+      user.user_metadata = {
+        ...(user.user_metadata && typeof user.user_metadata === "object" ? user.user_metadata : {}),
+        [SAVED_AT_KEY]: savedAtIso,
+        [EXPIRES_AT_KEY]: expiresIso,
+      };
+    } catch {
+      /* 다음 저장 때 다시 기록됩니다. */
+    }
+    return null;
+  }
+
+  const pointedId = metadataProfileId(user.user_metadata);
   if (pointedId) {
-    const pointed = await findProfileById(auth.supabase, auth.user.id, pointedId);
+    const pointed = await findProfileById(supabase, user.id, pointedId);
     if (pointed) {
-      return NextResponse.json({ saju: profileToSaju(pointed), source: "pointer" });
+      const expired = await anchorIfMissing(pointed);
+      if (expired) return expired;
+      return NextResponse.json({
+        saju: profileToSaju(pointed),
+        source: "pointer",
+        retention: retentionPayload(user.user_metadata),
+      });
     }
   }
 
@@ -74,9 +143,14 @@ export async function GET() {
     .maybeSingle();
 
   const profile = (data as SajuProfileRow | null) ?? null;
+  if (profile) {
+    const expired = await anchorIfMissing(profile);
+    if (expired) return expired;
+  }
   return NextResponse.json({
     saju: profile ? profileToSaju(profile) : null,
     source: profile ? "profile" : "none",
+    retention: retentionPayload(user.user_metadata),
   });
 }
 
@@ -199,10 +273,14 @@ export async function PUT(request: Request) {
   }
 
   // 3) 다음에 어느 기기에서 로그인해도 이 사주를 찾도록 계정 metadata 에 표시합니다.
+  const savedAt = new Date();
+  const expiresAt = retentionExpiry(savedAt.getTime());
   const { error: metaError } = await auth.supabase.auth.updateUser({
     data: {
       my_profile_id: profile.id,
       my_saju: birth,
+      [SAVED_AT_KEY]: savedAt.toISOString(),
+      [EXPIRES_AT_KEY]: expiresAt,
     },
   });
   if (metaError) {
@@ -259,5 +337,39 @@ export async function PUT(request: Request) {
     saju: profileToSaju(profile),
     profileId: profile.id,
     readingId,
+    retention: {
+      days: 30,
+      savedAt: savedAt.toISOString(),
+      expiresAt,
+      expiresLabel: retentionDateLabel(expiresAt),
+    },
   });
+}
+
+/**
+ * DELETE — '저장 삭제' (즉시 삭제).
+ * 저장한 사주·풀이·궁합 보드와 참여 기록을 서버에서 바로 지우고,
+ * 계정의 저장 포인터를 비운 뒤 로그아웃합니다.
+ * 지운 개수를 돌려주어 화면이 결과를 보여 줄 수 있게 합니다.
+ */
+export async function DELETE() {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
+  try {
+    const deleted = await deleteSavedDataForUser(auth.user, auth.supabase);
+    return NextResponse.json({
+      ok: true,
+      deleted,
+      loggedOut: true,
+      message: "저장한 사주·풀이·궁합 보드를 모두 지우고 로그아웃했어요.",
+    });
+  } catch (caught) {
+    console.warn("delete saved data failed", caught);
+    return jsonError(
+      500,
+      "delete_failed",
+      "저장한 정보를 지우지 못했어요. 잠시 후 다시 시도해 주세요.",
+    );
+  }
 }

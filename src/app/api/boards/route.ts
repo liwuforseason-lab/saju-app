@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { jsonError, readJsonBody, requireUser } from "@/lib/api";
+import { touchRetention } from "@/lib/retention";
 import { computeSaju } from "@/lib/saju";
 import { asString, isRecord, normalizeBirth, oneOf } from "@/lib/validation";
 
@@ -84,6 +85,7 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (existing) {
+    await touchRetention(auth.supabase);
     return NextResponse.json({ board: existing, reused: true });
   }
 
@@ -108,6 +110,8 @@ export async function POST(request: Request) {
   if (error || !data) {
     return jsonError(500, "create_failed", "궁합 보드를 만들지 못했어요.");
   }
+
+  await touchRetention(auth.supabase);
 
   return NextResponse.json({ board: data }, { status: 201 });
 }

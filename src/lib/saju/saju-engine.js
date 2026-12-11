@@ -360,6 +360,30 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
 
   function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
 
+  /**
+   * 점수 산식 공개용 계산. base 에 parts 의 점수를 더하고 min~max 밖이면 잘라 냅니다.
+   * 화면의 '점수 근거'와 보고서가 같은 숫자를 쓰도록 계산과 표시를 한곳에서 만듭니다.
+   */
+  function makeBreakdown(base, parts, min, max) {
+    var usable = (parts || []).filter(function (p) { return p && p.points !== 0; });
+    var sum = base;
+    usable.forEach(function (p) { sum += p.points; });
+    var score = clamp(sum, min, max);
+    var items = [{ label: '기본', points: base, detail: '아래 요소를 더하는 출발점' }].concat(usable);
+    if (score !== sum) {
+      items.push({
+        label: '점수 범위 조정',
+        points: score - sum,
+        detail: min + '~' + max + '점을 넘어 잘라 냈어요'
+      });
+    }
+    var formula = items.map(function (item, idx) {
+      if (idx === 0) return String(item.points);
+      return (item.points > 0 ? ' + ' : ' − ') + Math.abs(item.points);
+    }).join('') + ' = ' + score + '점';
+    return { base: base, items: items, total: score, min: min, max: max, formula: formula };
+  }
+
   // 라이브러리는 한자(甲子)로 값을 돌려주므로 한글·한자 모두 인식한다.
   function ganIndex(ch) {
     var i = GAN.indexOf(ch);
@@ -587,15 +611,41 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
     // ---- 운세 점수
     var seedStr = [solarY, solarM, solarD, input.timeIndex, input.gender].join('-');
     var rnd = mulberry32(hashSeed(seedStr));
+    // 점수는 같은 입력이면 항상 같습니다. jitter 도 입력값으로 만든 시드에서 한 번 정해집니다.
     var jitter = function () { return Math.round((rnd() - 0.5) * 6); };
 
     var spouseStar = input.gender === 'm' ? '재성' : '관성';
-    var moneyScore = clamp(56 + groupCounts.재성 * 7 + groupCounts.식상 * 3
-      - Math.max(0, groupCounts.비겁 - 2) * 4 + (strength === '중화' ? 4 : 0) + jitter(), 38, 96);
+    var moneyJitter = jitter();
+    var moneyParts = [
+      { label: '재성 ' + groupCounts.재성 + '개 × 7', points: groupCounts.재성 * 7, detail: '재물을 다루는 십성(편재·정재)' },
+      { label: '식상 ' + groupCounts.식상 + '개 × 3', points: groupCounts.식상 * 3, detail: '표현·활동이 재물로 이어지는 힘' },
+      { label: '비겁 과다 보정', points: -Math.max(0, groupCounts.비겁 - 2) * 4, detail: '비겁이 3개를 넘으면 지출·경쟁이 커져 초과분당 4점을 뺍니다' },
+      { label: '중화 보정', points: strength === '중화' ? 4 : 0, detail: '신강·신약 어느 쪽도 치우치지 않은 균형' },
+      { label: '입력 고정 보정', points: moneyJitter, detail: '생년월일·시진·성별로 한 번 정해지는 값이라 새로고침해도 같아요' }
+    ];
+    var moneyBreakdown = makeBreakdown(56, moneyParts, 38, 96);
+    var moneyScore = moneyBreakdown.total;
+
     var dohwa = ['자', '오', '묘', '유'].indexOf(dayZhi) > -1 ? 4 : 0; // 도화(桃花) 지지
-    var loveScore = clamp(52 + groupCounts[spouseStar] * 8 + groupCounts.인성 * 2 + dohwa + jitter(), 36, 96);
-    var workScore = clamp(54 + groupCounts.관성 * 7 + groupCounts.인성 * 4
-      + (strength === '신강' ? 4 : 0) + jitter(), 38, 97);
+    var loveJitter = jitter();
+    var loveParts = [
+      { label: spouseStar + ' ' + groupCounts[spouseStar] + '개 × 8', points: groupCounts[spouseStar] * 8, detail: input.gender === 'm' ? '남성은 재성(배우자 별)이 인연의 힘' : '여성은 관성(배우자 별)이 인연의 힘' },
+      { label: '인성 ' + groupCounts.인성 + '개 × 2', points: groupCounts.인성 * 2, detail: '배움·보호의 기운이 관계를 부드럽게 해요' },
+      { label: '도화 지지', points: dohwa, detail: dayZhi + '지 — 자·오·묘·유(도화)에 들면 매력·인연의 힘을 더합니다' },
+      { label: '입력 고정 보정', points: loveJitter, detail: '생년월일·시진·성별로 한 번 정해지는 값' }
+    ];
+    var loveBreakdown = makeBreakdown(52, loveParts, 36, 96);
+    var loveScore = loveBreakdown.total;
+
+    var workJitter = jitter();
+    var workParts = [
+      { label: '관성 ' + groupCounts.관성 + '개 × 7', points: groupCounts.관성 * 7, detail: '책임·조직·자리를 잡는 힘' },
+      { label: '인성 ' + groupCounts.인성 + '개 × 4', points: groupCounts.인성 * 4, detail: '배움·문서·자격의 힘' },
+      { label: '신강 보정', points: strength === '신강' ? 4 : 0, detail: '기운이 단단하면 일을 밀고 나가는 힘을 더합니다' },
+      { label: '입력 고정 보정', points: workJitter, detail: '생년월일·시진·성별로 한 번 정해지는 값' }
+    ];
+    var workBreakdown = makeBreakdown(54, workParts, 38, 97);
+    var workScore = workBreakdown.total;
 
     function band(s) {
       if (s >= 85) return { label: '매우 좋음', tone: 'up' };
@@ -618,9 +668,14 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
       var zRel = zhiRelation(dayZhi, y.zhi);
       // 해마다 기운이 같아 보이지 않도록, 그 해의 간지로 만든 작은 편차를 더합니다.
       var yearJitter = (hashSeed(seedStr + '-' + y.year) % 5) - 2;
-      var score = clamp(62 + (zRel.score) + (grp === '재성' || grp === '관성' ? 6 : 0)
-        + (grp === '비겁' ? -4 : 0) + (grp === '식상' ? 5 : 0) + (grp === '인성' ? 3 : 0)
-        + yearJitter, 45, 95);
+      var groupBonus = (grp === '재성' || grp === '관성' ? 6 : 0)
+        + (grp === '비겁' ? -4 : 0) + (grp === '식상' ? 5 : 0) + (grp === '인성' ? 3 : 0);
+      var yearBreakdown = makeBreakdown(62, [
+        { label: '일지 ' + dayZhi + ' ↔ ' + y.zhi + ' ' + zRel.text.split(' — ')[0], points: zRel.score, detail: zRel.text },
+        { label: '세운 십성 ' + ss + ' (' + grp + ')', points: groupBonus, detail: '재성·관성 +6 / 식상 +5 / 인성 +3 / 비겁 −4' },
+        { label: '연도 고정 편차', points: yearJitter, detail: '그 해 간지와 내 입력값으로 정해지는 값(±2)' }
+      ], 45, 95);
+      var score = yearBreakdown.total;
       return {
         year: y.year,
         gan: y.gan, zhi: y.zhi,
@@ -632,6 +687,8 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
         band: band(score),
         text: YEAR_FORTUNE[ss],
         zhiNote: zRel.text,
+        zhiScore: zRel.score,
+        breakdown: yearBreakdown,
         yearNote: YEAR_NOTE[y.year]
       };
     });
@@ -648,7 +705,13 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
       var tSs = sipsinOf(dayGanIdx, tGanIdx);
       var tRel = zhiRelation(dayZhi, tZhiK);
       var tBase = SIPSIN_TODAY[tSs].score; // 1~6
-      var tScore = clamp(45 + tBase * 8 + tRel.score + Math.round((mulberry32(hashSeed(seedStr + tGz))() - 0.5) * 8), 30, 98);
+      var tJitter = Math.round((mulberry32(hashSeed(seedStr + tGz))() - 0.5) * 8);
+      var todayBreakdown = makeBreakdown(45, [
+        { label: '오늘 십성 ' + tSs + ' ' + tBase + '단계 × 8', points: tBase * 8, detail: SIPSIN_TODAY[tSs].text },
+        { label: '일지 ' + dayZhi + ' ↔ 오늘 ' + tZhiK + ' ' + tRel.text.split(' — ')[0], points: tRel.score, detail: tRel.text },
+        { label: '날짜 고정 보정', points: tJitter, detail: '내 입력값과 오늘 일진으로 정해지는 값(±4)' }
+      ], 30, 98);
+      var tScore = todayBreakdown.total;
       var luckyElem = ELEMS[(ELEMS.indexOf(GAN_ELEM[dayGanIdx]) + 1) % 5];
       today = {
         date: todayYmd.year + '.' + pad2(todayYmd.month) + '.' + pad2(todayYmd.day),
@@ -658,6 +721,7 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
         score: tScore,
         band: band(tScore),
         text: SIPSIN_TODAY[tSs].text,
+        breakdown: todayBreakdown,
         zhiText: (tRel.type === 'chung' || tRel.type === 'wonjin')
           ? '다만 오늘은 일지와 ' + tRel.text.split(' — ')[0] + ' 관계라 감정 기복을 조심하세요.'
           : (tRel.type === 'yukhap' || tRel.type === 'samhap')
@@ -726,9 +790,9 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
       strengthText: strengthText,
       hasTime: hasTime,
       fortune: {
-        money: { score: moneyScore, band: band(moneyScore), text: moneyText(moneyScore, groupCounts, ilgan) },
-        love: { score: loveScore, band: band(loveScore), text: loveText(loveScore, groupCounts, ilgan, spouseStar) },
-        work: { score: workScore, band: band(workScore), text: workText(workScore, groupCounts, ilgan, strength) }
+        money: { score: moneyScore, band: band(moneyScore), text: moneyText(moneyScore, groupCounts, ilgan), breakdown: moneyBreakdown },
+        love: { score: loveScore, band: band(loveScore), text: loveText(loveScore, groupCounts, ilgan, spouseStar), breakdown: loveBreakdown },
+        work: { score: workScore, band: band(workScore), text: workText(workScore, groupCounts, ilgan, strength), breakdown: workBreakdown }
       },
       years: years,
       today: today,
@@ -776,14 +840,34 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
     var ea = GAN_ELEM[ganIndex(a.dayGan)], eb = GAN_ELEM[ganIndex(b.dayGan)];
     var an = a.input.name ? a.input.name + ' 님' : '내', bn = b.input.name ? b.input.name + ' 님' : '상대';
     var anS = an + josa(an, '이', '가'), bnS = bn + josa(bn, '이', '가');
-    var ganScore = 0, ganText = '';
+    var ganScore = 0, ganText = '', ganType = 'control', ganLabel = '';
     var anTo = an === '내' ? '내게' : an + '에게';
     var bnTo = bn === '상대' ? '상대에게' : bn + '에게';
-    if (ea === eb) { ganScore = 5; ganText = '같은 기운을 가진 닮은꼴 — 말하지 않아도 통하는 사이예요.'; }
-    else if (GENERATES[ea] === eb) { ganScore = 10; ganText = anS + ' ' + bnTo + ' 기운을 보태주는 관계예요. 한쪽이 자연스럽게 더 챙기게 돼요.'; }
-    else if (GENERATES[eb] === ea) { ganScore = 10; ganText = bnS + ' ' + anTo + ' 힘이 되어주는 관계예요.'; }
-    else if (CONTROLS[ea] === eb) { ganScore = -3; ganText = '서로 주도권을 잡으려는 긴장이 있어요. 역할을 나누면 오히려 강해져요.'; }
-    else { ganScore = -3; ganText = '한쪽이 다른 쪽에 눌리는 느낌이 들 수 있어요. 표현을 자주 나누세요.'; }
+    if (ea === eb) {
+      ganScore = 5; ganType = 'same';
+      ganLabel = '같은 기운 · 말 안 해도 통하는 단짝';
+      ganText = '같은 기운을 가진 닮은꼴 — 말하지 않아도 통하는 사이예요.';
+    }
+    else if (GENERATES[ea] === eb) {
+      ganScore = 10; ganType = 'generate';
+      ganLabel = '상생 · 내가 상대를 보태주는 사이';
+      ganText = anS + ' ' + bnTo + ' 기운을 보태주는 관계예요. 한쪽이 자연스럽게 더 챙기게 돼요.';
+    }
+    else if (GENERATES[eb] === ea) {
+      ganScore = 10; ganType = 'generate';
+      ganLabel = '상생 · 상대가 나를 보태주는 사이';
+      ganText = bnS + ' ' + anTo + ' 힘이 되어주는 관계예요.';
+    }
+    else if (CONTROLS[ea] === eb) {
+      ganScore = -3; ganType = 'control';
+      ganLabel = '상극 · 주도권을 잡으려는 긴장';
+      ganText = '서로 주도권을 잡으려는 긴장이 있어요. 역할을 나누면 오히려 강해져요.';
+    }
+    else {
+      ganScore = -3; ganType = 'control';
+      ganLabel = '상극 · 한쪽이 눌리는 느낌';
+      ganText = '한쪽이 다른 쪽에 눌리는 느낌이 들 수 있어요. 표현을 자주 나누세요.';
+    }
 
     var rel = zhiRelation(a.dayZhi, b.dayZhi);
 
@@ -794,8 +878,31 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
       if (b.ohaeng.counts[e] <= 1 && a.ohaeng.counts[e] >= 2) complement += 1;
     });
 
-    var score = clamp(58 + ganScore + rel.score + complement * 2, 30, 97);
+    var ZHI_TYPE_KO = {
+      same: '같은 지지', yukhap: '육합', chung: '충', wonjin: '원진',
+      samhap: '삼합', none: '특별한 합·충 없음'
+    };
+    var compPart = complement > 0 ? {
+      label: '오행 보완 ' + complement + '곳 × 2',
+      points: complement * 2,
+      detail: '한쪽에 거의 없는 오행을 다른 쪽이 2개 이상 가진 경우를 세어, 곳마다 2점을 더합니다'
+    } : null;
+    var breakdown = makeBreakdown(58, [
+      {
+        label: '일간 ' + a.dayGan + '(' + ea + ') ↔ ' + b.dayGan + '(' + eb + ')',
+        points: ganScore,
+        detail: ganLabel + ' — ' + ganText
+      },
+      {
+        label: '일지 ' + a.dayZhi + ' ↔ ' + b.dayZhi + ' (' + (ZHI_TYPE_KO[rel.type] || rel.type) + ')',
+        points: rel.score,
+        detail: rel.text
+      },
+      compPart
+    ], 30, 97);
+    var score = breakdown.total;
     var label = score >= 85 ? '천생연분' : score >= 72 ? '잘 맞는 사이' : score >= 60 ? '노력하면 좋아요' : score >= 48 ? '서로 다른 점이 많아요' : '쉽지 않은 조합';
+    var labelBasis = '종합 점수 ' + score + '점은 ' + label + ' 구간이에요. (85점 이상 천생연분 · 72점 이상 잘 맞는 사이 · 60점 이상 노력하면 좋아요 · 48점 이상 서로 다른 점이 많아요 · 그 아래 쉽지 않은 조합)';
 
     var advice = [];
     if (rel.type === 'chung') advice.push('의견이 부딪힐 때 결론을 서두르지 말고 하루 뒤에 다시 이야기해 보세요.');
@@ -805,9 +912,15 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
     if (advice.length === 0) advice.push('서로의 속도를 존중하면 안정적으로 오래가는 관계예요.');
 
     return {
-      score: score, label: label,
-      ganText: ganText, zhiText: rel.text, zhiType: rel.type,
+      score: score, label: label, labelBasis: labelBasis,
+      ganText: ganText, ganType: ganType, ganLabel: ganLabel, ganScore: ganScore,
+      zhiText: rel.text, zhiType: rel.type, zhiScore: rel.score,
+      zhiTypeKo: ZHI_TYPE_KO[rel.type] || rel.type,
       complement: complement,
+      complementText: complement > 0
+        ? '서로에게 거의 없는 오행을 ' + complement + '곳에서 채워 줘요.'
+        : '서로의 오행을 크게 채워 주는 조합은 아니에요.',
+      breakdown: breakdown,
       advice: advice
     };
   }

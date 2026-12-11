@@ -6,6 +6,7 @@ import SiteFooter from "@/components/SiteFooter";
 import BottomTabs from "@/components/kid/BottomTabs";
 import { dateSummary } from "@/lib/form";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
+import FirstReadingCard from "./result/FirstReadingCard";
 import PillarsCard from "./result/PillarsCard";
 import OhaengCard from "./result/OhaengCard";
 import BasisCard from "./result/BasisCard";
@@ -107,6 +108,8 @@ export default function ResultScreen({ engine, result, onRestart }: Props) {
       </div>
 
       <ResultActions engine={engine} result={result} />
+
+      <FirstReadingCard engine={engine} result={result} />
 
       <PillarsCard engine={engine} result={result} />
       <OhaengCard engine={engine} result={result} />

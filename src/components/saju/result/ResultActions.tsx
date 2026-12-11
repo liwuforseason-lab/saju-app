@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useAuth } from "@/components/auth/useAuth";
+import DeleteSavedData from "@/components/auth/DeleteSavedData";
+import { RETENTION_EXPIRED_EVENT, useAuth } from "@/components/auth/useAuth";
 import { useMySaju } from "@/components/auth/useMySaju";
 import { useToast } from "@/components/ui/Toast";
 import { birthFromResult } from "@/lib/form";
@@ -35,6 +36,14 @@ export default function ResultActions({ engine, result }: Props) {
   const [promptOpen, setPromptOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+
+  useEffect(() => {
+    const onExpired = () => {
+      show("30일 보관 기간이 지나 저장 정보를 지우고 로그아웃했어요. 다시 로그인하면 새로 시작할 수 있어요.");
+    };
+    window.addEventListener(RETENTION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(RETENTION_EXPIRED_EVENT, onExpired);
+  }, [show]);
 
   const birth = birthFromResult(result);
   const savedBefore = sameBirth(saju, birth);
@@ -193,9 +202,14 @@ export default function ResultActions({ engine, result }: Props) {
             <span aria-hidden="true">✓</span>{" "}
             {status === "saved" ? "내 사주로 저장했어요" : "내 사주로 저장되어 있어요"}
           </span>
+          <p className="save-panel__note">
+            로그인해 저장한 사주·풀이·궁합 보드는 마지막 저장일부터 <b>30일</b> 보관돼요.
+            기간이 지나면 자동으로 지워지고 로그아웃됩니다.
+          </p>
           <div className="save-panel__row">
             <Link href="/my">마이페이지에서 보기 →</Link>
           </div>
+          <DeleteSavedData redirectTo="/saju?start=form" expiresLabel={saju?.retention?.expiresLabel} />
         </div>
       ) : null}
     </>

@@ -1,6 +1,7 @@
 "use client";
 
 import type { SajuResult } from "@/lib/saju/types";
+import ScoreBasis from "./ScoreBasis";
 import { useGrow } from "./useGrow";
 
 interface Props {
@@ -26,6 +27,9 @@ export default function FortuneCard({ result }: Props) {
       <div className="fortune-list">
         {DEFS.map((def) => {
           const fortune = result.fortune[def.key];
+          const top = (fortune.breakdown?.items ?? [])
+            .filter((item) => item.label !== "기본" && !item.label.includes("고정 보정"))
+            .sort((a, b) => Math.abs(b.points) - Math.abs(a.points))[0];
           return (
             <div className="fortune" key={def.key}>
               <div className="fortune__top">
@@ -44,6 +48,16 @@ export default function FortuneCard({ result }: Props) {
                 />
               </div>
               <p>{fortune.text}</p>
+              {top ? (
+                <p className="fortune__basis">
+                  근거: {top.label} ({top.points > 0 ? "+" : ""}
+                  {top.points}점)
+                </p>
+              ) : null}
+              <ScoreBasis
+                breakdown={fortune.breakdown}
+                label={`${def.label} ${fortune.score}점`}
+              />
             </div>
           );
         })}

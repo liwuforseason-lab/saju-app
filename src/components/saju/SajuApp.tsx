@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AuthChip from "@/components/auth/AuthChip";
-import { useAuth } from "@/components/auth/useAuth";
+import { RETENTION_EXPIRED_EVENT, useAuth } from "@/components/auth/useAuth";
 import { useMySaju } from "@/components/auth/useMySaju";
 import BrandMark from "@/components/site/BrandMark";
 import DesktopNav from "@/components/site/DesktopNav";
@@ -32,6 +32,17 @@ type Step = "intro" | "form" | "loading" | "result";
 function SajuFlow() {
   const { show } = useToast();
   const { loading: authLoading, user } = useAuth();
+
+  // 30일 보관 만료로 자동 로그아웃되면 화면 어디에 있든 알려 줍니다.
+  useEffect(() => {
+    const onExpired = () => {
+      show(
+        "30일 보관 기간이 지나 저장 정보를 지우고 로그아웃했어요. 다시 로그인하면 새로 시작할 수 있어요.",
+      );
+    };
+    window.addEventListener(RETENTION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(RETENTION_EXPIRED_EVENT, onExpired);
+  }, [show]);
   const { saju: mySaju, loading: mySajuLoading, save: saveToAccount } = useMySaju();
 
   const [step, setStep] = useState<Step>("intro");

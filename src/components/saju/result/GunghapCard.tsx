@@ -6,6 +6,7 @@ import { YEAR_MIN } from "@/lib/form";
 import { seoulToday } from "@/lib/seoul-date";
 import { daysInSolarMonth, validateBirth } from "@/lib/birth-validation";
 import type { Compatibility, SajuEngine, SajuResult } from "@/lib/saju/types";
+import ScoreBasis from "./ScoreBasis";
 
 interface Props {
   engine: SajuEngine;
@@ -130,31 +131,95 @@ export default function GunghapCard({ engine, result }: Props) {
       </button>
 
       {outcome ? (
-        <div className="gunghap-result">
-          <div className="gunghap-score">
-            <span className="gunghap-score__num">
-              {outcome.compatibility.score}
-            </span>
-            <div>
-              <div className="gunghap-score__label">
-                {outcome.compatibility.label}
+        (() => {
+          const compat = outcome.compatibility;
+          const items = compat.breakdown?.items ?? [];
+          const plus = items.filter(
+            (item) => item.points > 0 && item.label !== "기본" && item.label !== "점수 범위 조정",
+          );
+          const minus = items.filter(
+            (item) => item.points < 0 && item.label !== "점수 범위 조정",
+          );
+
+          return (
+            <div className="gunghap-result">
+              <div className="gunghap-score">
+                <span className="gunghap-score__num">{compat.score}</span>
+                <div>
+                  <div className="gunghap-score__label">
+                    {compat.label}{" "}
+                    <span className="gunghap-score__tag">종합 점수 평가</span>
+                  </div>
+                  <div className="gunghap-score__sub">
+                    {me} {result.dayGan}({result.dayGanHanja}) · 상대{" "}
+                    {outcome.partner.dayGan}({outcome.partner.dayGanHanja})
+                  </div>
+                </div>
               </div>
-              <div className="gunghap-score__sub">
-                {me} {result.dayGan}({result.dayGanHanja}) · 상대{" "}
-                {outcome.partner.dayGan}({outcome.partner.dayGanHanja})
+
+              {compat.labelBasis ? (
+                <p className="gunghap-basis-line">{compat.labelBasis}</p>
+              ) : null}
+
+              <div className="gunghap-fit">
+                <div className="gunghap-fit__col">
+                  <b>잘 맞는 요소</b>
+                  {plus.length ? (
+                    <ul>
+                      {plus.map((item) => (
+                        <li key={item.label}>
+                          <strong>{item.label}</strong> +{item.points}
+                          {item.detail ? <small>{item.detail}</small> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>점수를 더해 주는 요소는 많지 않아요.</p>
+                  )}
+                </div>
+                <div className="gunghap-fit__col">
+                  <b>차이가 나는 요소</b>
+                  {minus.length ? (
+                    <ul>
+                      {minus.map((item) => (
+                        <li key={item.label}>
+                          <strong>{item.label}</strong> {item.points}
+                          {item.detail ? <small>{item.detail}</small> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>크게 어긋나는 요소는 없어요.</p>
+                  )}
+                </div>
               </div>
+
+              <p>
+                <strong className="gunghap-item-label">일간 평가 · {compat.ganLabel}</strong>{" "}
+                — {compat.ganText}
+              </p>
+              <p>
+                <strong className="gunghap-item-label">일지 평가 · {compat.zhiTypeKo}</strong>{" "}
+                — {compat.zhiText}
+              </p>
+              <p>
+                <strong className="gunghap-item-label">오행 보완</strong> — {compat.complementText}
+              </p>
+
+              <ScoreBasis
+                breakdown={compat.breakdown}
+                title="궁합 점수 산식 보기"
+                label={`궁합 ${compat.score}점`}
+              />
+
+              <ul>
+                {compat.advice.map((advice) => (
+                  <li key={advice}>{advice}</li>
+                ))}
+              </ul>
             </div>
-          </div>
-          <p>{outcome.compatibility.ganText}</p>
-          <p>
-            일지로 보는 관계: <strong>{outcome.compatibility.zhiText}</strong>
-          </p>
-          <ul>
-            {outcome.compatibility.advice.map((advice) => (
-              <li key={advice}>{advice}</li>
-            ))}
-          </ul>
-        </div>
+          );
+        })()
       ) : null}
     </article>
   );

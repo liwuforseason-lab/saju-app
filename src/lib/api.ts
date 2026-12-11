@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/env";
+import {
+  isRetentionExpired,
+  purgeExpiredUser,
+  RETENTION_EXPIRED_MESSAGE,
+} from "@/lib/retention";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { jsonSize } from "@/lib/validation";
 
@@ -49,6 +54,31 @@ export async function requireUser(): Promise<AuthContext> {
         401,
         "unauthorized",
         "로그인이 필요해요. 카카오로 로그인한 뒤 다시 시도해 주세요.",
+      ),
+    };
+  }
+
+  /*
+   * 30일 보관 만료 검사 (모든 로그인 API 의 공통 진입점).
+   * 만료라면 저장 데이터를 지우고 세션을 끊은 뒤 401 로 알려 줍니다.
+   * 브라우저는 이 응답을 받으면 로컬 저장을 비우고 로그아웃 상태로 바꿉니다.
+   */
+  if (isRetentionExpired(user)) {
+    try {
+      await purgeExpiredUser(user, supabase);
+    } catch (caught) {
+      console.warn("retention purge failed", caught);
+    }
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      /* 세션 쿠키가 이미 없을 수 있습니다. */
+    }
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "retention_expired", message: RETENTION_EXPIRED_MESSAGE },
+        { status: 401 },
       ),
     };
   }

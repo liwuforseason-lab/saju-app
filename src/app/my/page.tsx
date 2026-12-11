@@ -5,6 +5,8 @@ import SiteFooter from "@/components/SiteFooter";
 import BrandMark from "@/components/site/BrandMark";
 import BottomTabs from "@/components/kid/BottomTabs";
 import ResumeLink from "@/components/saju/ResumeLink";
+import DeleteSavedData from "@/components/auth/DeleteSavedData";
+import { ToastProvider } from "@/components/ui/Toast";
 import { productOf, reportPath } from "@/lib/products";
 import {
   RELATION_LABEL,
@@ -13,6 +15,13 @@ import {
 } from "@/lib/db-types";
 import type { BoardRow } from "@/lib/board";
 import { isSupabaseConfigured } from "@/lib/env";
+import {
+  isRetentionExpired,
+  purgeExpiredUser,
+  RETENTION_DAYS,
+  retentionDateLabel,
+  retentionOf,
+} from "@/lib/retention";
 import { getCurrentUser, getSupabaseServerClient } from "@/lib/supabase/server";
 import { deleteProfile, deleteReading } from "./actions";
 
@@ -93,6 +102,18 @@ export default async function MyPage() {
   if (!user) redirect("/login?next=/my");
 
   const supabase = await getSupabaseServerClient();
+
+  // 30일 보관 만료: 저장 데이터를 지우고 로그아웃 상태로 돌려보냅니다.
+  const retention = retentionOf(user.user_metadata);
+  if (isRetentionExpired(user)) {
+    if (supabase) {
+      await purgeExpiredUser(user, supabase).catch(() => null);
+      await supabase.auth.signOut().catch(() => null);
+    }
+    redirect("/?saved=expired");
+  }
+  const expiresLabel = retentionDateLabel(retention.expiresAt);
+  const daysLeft = retention.daysLeft;
   const [{ data: profiles }, { data: readings }, { data: boards }] =
     await Promise.all([
       supabase!
@@ -152,6 +173,31 @@ export default async function MyPage() {
             저장한 풀이는 언제든 다시 열 수 있어요. 필요 없는 기록은 바로 지울 수
             있습니다.
           </p>
+        </div>
+
+        <div className="notice notice--info" id="retention-notice">
+          <p className="notice__title">
+            <span className="notice__badge" aria-hidden="true">
+              ⏳
+            </span>
+            로그인 저장은 {RETENTION_DAYS}일 보관 후 자동 삭제돼요
+          </p>
+          <p>
+            저장한 사주·풀이·궁합 보드는 마지막 저장(또는 로그인) 시점부터{" "}
+            {RETENTION_DAYS}일 보관됩니다.
+            {expiresLabel ? (
+              <>
+                {" "}
+                지금 저장분은 <b>{expiresLabel}</b>까지 보관돼요.
+              </>
+            ) : null}{" "}
+            {typeof daysLeft === "number" ? `(남은 ${daysLeft}일)` : null} 기간이 지나면 서버와
+            브라우저의 저장 정보가 지워지고 자동 로그아웃됩니다. 기다리지 않고 바로 지우려면
+            아래 <b>저장 삭제</b>를 눌러 주세요.
+          </p>
+          <ToastProvider>
+            <DeleteSavedData redirectTo="/" />
+          </ToastProvider>
         </div>
 
         <section className="mypage-section">

@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/env";
+import { clearStoredSajuData, retentionExpiryFromMetadata } from "@/lib/local-saju-data";
+
+/** 30일 보관 만료로 자동 로그아웃될 때 화면에 알리는 이벤트 */
+export const RETENTION_EXPIRED_EVENT = "dalseodang:retention-expired";
 
 interface AuthState {
   configured: boolean;
@@ -27,9 +31,35 @@ export function useAuth(): AuthState {
     }
 
     let alive = true;
+    let signingOut = false;
+
+    /** 30일이 지난 세션이면 브라우저 저장을 비우고 로그아웃합니다. */
+    const checkRetention = (metadata: unknown) => {
+      const expiry = retentionExpiryFromMetadata(metadata);
+      if (expiry === null || expiry > Date.now() || signingOut) return false;
+      signingOut = true;
+      clearStoredSajuData();
+      try {
+        window.dispatchEvent(new CustomEvent(RETENTION_EXPIRED_EVENT));
+      } catch {
+        /* 무시 */
+      }
+      // 서버에도 만료를 알려 데이터를 지우게 합니다(세션을 먼저 끊으면 서버가 지울 기회를 잃음).
+      // DELETE 는 만료된 세션이면 서버가 저장 데이터를 지우고 401 을 돌려줍니다.
+      void fetch("/api/my-saju", { method: "DELETE", credentials: "same-origin", cache: "no-store" })
+        .catch(() => null)
+        .finally(() => {
+          void supabase.auth.signOut();
+        });
+      return true;
+    };
 
     supabase.auth.getUser().then(({ data }) => {
       if (!alive) return;
+      if (data.user && checkRetention(data.user.user_metadata)) {
+        setState({ configured: true, loading: false, user: null });
+        return;
+      }
       setState({ configured: true, loading: false, user: data.user ?? null });
     });
 
@@ -37,6 +67,10 @@ export function useAuth(): AuthState {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!alive) return;
+      if (session?.user && checkRetention(session.user.user_metadata)) {
+        setState({ configured: true, loading: false, user: null });
+        return;
+      }
       setState({
         configured: true,
         loading: false,

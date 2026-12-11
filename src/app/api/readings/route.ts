@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkResultSize, jsonError, readJsonBody, requireUser } from "@/lib/api";
+import { touchRetention } from "@/lib/retention";
 import { computeSaju } from "@/lib/saju";
 import type { ReadingKind } from "@/lib/db-types";
 import { asString, isRecord, normalizeBirth, oneOf } from "@/lib/validation";
@@ -171,6 +172,9 @@ export async function POST(request: Request) {
   if (readingError || !reading) {
     return jsonError(500, "reading_create_failed", "풀이를 저장하지 못했어요.");
   }
+
+  // 저장이 일어났으므로 30일 보관 시계를 지금부터 다시 잡습니다.
+  await touchRetention(auth.supabase);
 
   return NextResponse.json({ reading, profileId }, { status: 201 });
 }

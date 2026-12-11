@@ -20,6 +20,7 @@ export async function getSupabaseServerClient(): Promise<SupabaseClient | null> 
   const cookieStore = await cookies();
 
   return createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    cookieOptions: { maxAge: 30 * 24 * 60 * 60 },
     cookies: {
       getAll() {
         return cookieStore.getAll();

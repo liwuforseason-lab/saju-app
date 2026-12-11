@@ -9,7 +9,15 @@
  */
 import type { FormState } from "@/lib/form";
 
-export type MySaju = FormState & { profileId?: string };
+export interface MySajuRetention {
+  days: number;
+  savedAt: string | null;
+  expiresAt: string | null;
+  expiresLabel: string | null;
+  daysLeft: number | null;
+}
+
+export type MySaju = FormState & { profileId?: string; retention?: MySajuRetention }; 
 
 const PENDING_KEY = "dalseodang:pending-saju";
 const PENDING_TTL_MS = 30 * 60 * 1000;
@@ -70,8 +78,13 @@ export function loadMySaju(force = false): Promise<MySaju | null> {
         credentials: "same-origin",
       });
       if (!response.ok) return null;
-      const data = (await response.json()) as { saju?: unknown };
-      return toFormState(data?.saju);
+      const data = (await response.json()) as {
+        saju?: unknown;
+        retention?: MySajuRetention;
+      };
+      const parsed = toFormState(data?.saju);
+      if (parsed && data?.retention) parsed.retention = data.retention;
+      return parsed;
     } catch {
       return null;
     }

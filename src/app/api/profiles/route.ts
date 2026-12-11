@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError, readJsonBody, requireUser } from "@/lib/api";
 import type { ProfileRelation } from "@/lib/db-types";
+import { touchRetention } from "@/lib/retention";
 import { asString, isRecord, normalizeBirth, oneOf } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -67,6 +68,8 @@ export async function POST(request: Request) {
   if (error || !data) {
     return jsonError(500, "create_failed", "프로필을 저장하지 못했어요.");
   }
+
+  await touchRetention(auth.supabase);
 
   return NextResponse.json({ profile: data }, { status: 201 });
 }

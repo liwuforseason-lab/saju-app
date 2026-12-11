@@ -15,6 +15,7 @@ export async function middleware(request: NextRequest) {
   if (!url || !anonKey) return response;
 
   const supabase = createServerClient(url, anonKey, {
+    cookieOptions: { maxAge: 30 * 24 * 60 * 60 },
     cookies: {
       getAll() {
         return request.cookies.getAll();

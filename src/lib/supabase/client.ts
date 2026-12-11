@@ -18,7 +18,11 @@ let browserClient: SupabaseClient | null = null;
 export function getSupabaseBrowserClient(): SupabaseClient | null {
   if (!isSupabaseConfigured) return null;
   if (!browserClient) {
-    browserClient = createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    browserClient = createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      // 로그인 세션 쿠키도 30일이 지나면 브라우저에서 사라지게 합니다.
+      // (서버의 30일 보관 만료와 같은 기간 — 오래 열지 않은 기기는 자동 로그아웃)
+      cookieOptions: { maxAge: 30 * 24 * 60 * 60 },
+    });
   }
   return browserClient;
 }

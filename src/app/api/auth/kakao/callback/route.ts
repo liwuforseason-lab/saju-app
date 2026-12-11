@@ -7,6 +7,7 @@ import {
   SUPABASE_ANON_KEY,
   SUPABASE_URL,
 } from "@/lib/env";
+import { startRetentionOnLogin } from "@/lib/retention";
 
 export const dynamic = "force-dynamic";
 
@@ -110,6 +111,9 @@ export async function GET(request: NextRequest) {
   if (error) {
     return NextResponse.redirect(new URL("/login?error=auth", url.origin));
   }
+
+  // 30일 보관: 만료된 계정이면 옛 저장을 지우고 새 보관을 시작합니다.
+  await startRetentionOnLogin(supabase);
 
   return response;
 }

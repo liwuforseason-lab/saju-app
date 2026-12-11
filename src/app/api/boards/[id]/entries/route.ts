@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError, readJsonBody, requireUser } from "@/lib/api";
 import { chemistryTag, type BoardRelation } from "@/lib/board";
+import { touchRetention } from "@/lib/retention";
 import { Saju, computeSaju } from "@/lib/saju";
 import { asString, isRecord, normalizeBirth, oneOf } from "@/lib/validation";
 
@@ -124,6 +125,7 @@ export async function POST(
       return jsonError(500, "create_failed", "보드에 추가하지 못했어요.");
     }
 
+    await touchRetention(auth.supabase);
     return NextResponse.json({ entry: data }, { status: 201 });
   } catch (caught) {
     return jsonError(

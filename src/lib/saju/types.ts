@@ -84,6 +84,22 @@ export interface Ohaeng {
   yang: number;
 }
 
+export interface ScorePart {
+  label: string;
+  points: number;
+  detail?: string;
+}
+
+/** 점수 산식의 요소별 근거 (화면 '점수 근거'와 보고서가 함께 씁니다) */
+export interface ScoreBreakdown {
+  base: number;
+  items: ScorePart[];
+  total: number;
+  min: number;
+  max: number;
+  formula: string;
+}
+
 export interface YearFortune {
   year: number;
   gan: string;
@@ -96,6 +112,8 @@ export interface YearFortune {
   band: Band;
   text: string;
   zhiNote: string;
+  zhiScore?: number;
+  breakdown?: ScoreBreakdown;
   /** 그 해의 간지 성격을 짚어 주는 한 줄 */
   yearNote?: string;
 }
@@ -109,6 +127,7 @@ export interface TodayFortune {
   band: Band;
   text: string;
   zhiText: string;
+  breakdown?: ScoreBreakdown;
   lucky: {
     color: { name: string; hex: string };
     number: number;
@@ -159,9 +178,9 @@ export interface SajuResult {
   strengthText: string;
   hasTime: boolean;
   fortune: {
-    money: { score: number; band: Band; text: string };
-    love: { score: number; band: Band; text: string };
-    work: { score: number; band: Band; text: string };
+    money: { score: number; band: Band; text: string; breakdown?: ScoreBreakdown };
+    love: { score: number; band: Band; text: string; breakdown?: ScoreBreakdown };
+    work: { score: number; band: Band; text: string; breakdown?: ScoreBreakdown };
   };
   years: YearFortune[];
   today: TodayFortune | null;
@@ -172,10 +191,19 @@ export interface SajuResult {
 export interface Compatibility {
   score: number;
   label: string;
+  /** 점수 구간이 왜 이 평가인지 */
+  labelBasis?: string;
   ganText: string;
+  ganType?: "same" | "generate" | "control";
+  ganLabel?: string;
+  ganScore?: number;
   zhiText: string;
   zhiType: string;
+  zhiTypeKo?: string;
+  zhiScore?: number;
   complement: number;
+  complementText?: string;
+  breakdown?: ScoreBreakdown;
   advice: string[];
 }
 
