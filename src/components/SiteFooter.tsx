@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BRAND, NAV } from "@/lib/brand";
 import BrandMark from "@/components/site/BrandMark";
-import { ADSENSE_CLIENT } from "@/lib/env";
+import { ADSENSE_CLIENT, showAdSlots } from "@/lib/env";
 
 /** 모든 화면 아래에 붙는 공용 푸터 (브랜드·링크·광고·제휴 고지) */
 export default function SiteFooter() {
@@ -28,8 +28,13 @@ export default function SiteFooter() {
       <p className="site-foot__note">
         재미와 참고를 위한 무료 사주·운세 서비스입니다.
         <br />
-        {ADSENSE_CLIENT ? (
+        {showAdSlots ? (
           <>일부 페이지에는 구글 애드센스 광고가 게재됩니다.</>
+        ) : ADSENSE_CLIENT ? (
+          <>
+            구글 애드센스 승인을 검토 중이며, 승인 전이라 현재는 광고가 표시되지
+            않습니다.
+          </>
         ) : (
           <>
             구글 애드센스 광고는 승인을 준비 중이며, 현재는 게재되지 않습니다.

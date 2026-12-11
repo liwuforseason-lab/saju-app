@@ -4,7 +4,7 @@ import BottomTabs from "@/components/kid/BottomTabs";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
 import { BRAND } from "@/lib/brand";
-import { ADSENSE_CLIENT, CONTACT_EMAIL, OPERATOR_NAME } from "@/lib/env";
+import { ADSENSE_CLIENT, CONTACT_EMAIL, OPERATOR_NAME, showAdSlots } from "@/lib/env";
 
 export const metadata: Metadata = {
   title: "개인정보처리방침",
@@ -164,7 +164,7 @@ export default function PrivacyPage() {
             합니다. 이용자는 브라우저 설정에서 쿠키를 거부하거나 삭제할 수 있으며, 이
             경우 로그인 유지 기능만 제한됩니다.
           </p>
-          {ADSENSE_CLIENT ? (
+          {showAdSlots ? (
             <p>
               서비스는 구글 애드센스 광고를 게재합니다. 구글을 포함한 제3자 광고 사업자는
               쿠키를 사용해 이전 방문 기록을 바탕으로 광고를 표시할 수 있습니다. 자세한
@@ -177,6 +177,15 @@ export default function PrivacyPage() {
                 구글 광고 정책 안내
               </a>
               에서 확인할 수 있습니다.
+            </p>
+          ) : ADSENSE_CLIENT ? (
+            <p>
+              서비스는 구글 애드센스 광고 게재를 신청해 <b>승인 검토 중</b>이며, 아직
+              광고는 표시되지 않습니다(광고 슬롯도 화면에 그리지 않습니다). 승인되어
+              광고 게재를 시작하면 구글을 포함한 제3자 광고 사업자가 쿠키를 사용해 이전
+              방문 기록을 바탕으로 광고를 표시할 수 있으며, 그때 이 방침을 먼저 고쳐
+              안내합니다. 방문 통계 도구(구글 애널리틱스 등)는 설치하지 않았으며, 이름
+              ·생년월일·출생시간은 어떤 측정 도구로도 보내지 않습니다.
             </p>
           ) : (
             <p>

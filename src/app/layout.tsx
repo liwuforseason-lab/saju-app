@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import LocalRetentionGuard from "@/components/site/LocalRetentionGuard";
 import "./globals.css";
 import "./dalbit.css";
@@ -83,16 +82,16 @@ export default function RootLayout({
           rel="icon"
           href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B1226'/%3E%3Cpath d='M42 12a20 20 0 1 0 12 32A22 22 0 0 1 42 12Z' fill='%23E3C98A'/%3E%3C/svg%3E"
         />
-      </head>
-      <body>
+        {/* 애드센스 게시자 ID가 있으면 모든 페이지 <head>에 소유 확인 스크립트를 넣습니다. */}
         {ADSENSE_CLIENT ? (
-          <Script
+          <script
             async
-            strategy="afterInteractive"
             src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
             crossOrigin="anonymous"
           />
         ) : null}
+      </head>
+      <body>
         <LocalRetentionGuard />
         {children}
       </body>

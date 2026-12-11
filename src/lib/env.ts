@@ -32,8 +32,18 @@ export const ADSENSE_SLOT_TOP = read(process.env.NEXT_PUBLIC_ADSENSE_SLOT_TOP);
 export const ADSENSE_SLOT_MIDDLE = read(process.env.NEXT_PUBLIC_ADSENSE_SLOT_MIDDLE);
 export const ADSENSE_SLOT_BOTTOM = read(process.env.NEXT_PUBLIC_ADSENSE_SLOT_BOTTOM);
 
-/** 광고가 실제로 붙는 상태인지 (게시자 ID만 있어도 오토 광고 가능) */
+/** 게시자 ID가 들어간 상태인지 (소유 확인 스크립트·ads.txt 기준) */
 export const isAdsenseReady = Boolean(ADSENSE_CLIENT);
+
+/**
+ * 애드센스 **승인 완료** 여부. NEXT_PUBLIC_ADSENSE_APPROVED=true 일 때만 켜집니다.
+ * 승인 전에는 광고 슬롯을 아예 그리지 않습니다(빈 광고 박스 금지).
+ */
+export const isAdsenseApproved =
+  read(process.env.NEXT_PUBLIC_ADSENSE_APPROVED).toLowerCase() === "true";
+
+/** 광고 슬롯을 화면에 그릴지 = 게시자 ID 있음 + 승인 완료 */
+export const showAdSlots = isAdsenseReady && isAdsenseApproved;
 
 /**
  * 구글 Search Console 소유 확인용 HTML 메타태그 값.
