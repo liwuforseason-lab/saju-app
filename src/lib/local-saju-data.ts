@@ -6,6 +6,8 @@
  * (로그인 세션 쿠키는 Supabase signOut 이 지웁니다)
  */
 const PREFIXES = ["dalseodang:", "saju-board:", "saju-today:"];
+/** 로그인 저장의 만료 시각을 브라우저에도 기억해, 세션이 없어도 30일 뒤 로컬 저장을 지웁니다. */
+export const RETENTION_KEY = "dalseodang:retention-expires";
 const EXACT = ["saju-report-form"];
 
 function shouldRemove(key: string): boolean {
@@ -44,6 +46,34 @@ export function clearStoredSajuData(): number {
   }
 
   return removed;
+}
+
+/** 저장·로그인 응답의 만료 시각을 브라우저에 기억합니다. */
+export function rememberLocalRetention(expiresAt: string | null | undefined): void {
+  if (!expiresAt) return;
+  const time = Date.parse(expiresAt);
+  if (!Number.isFinite(time) || time <= Date.now()) return;
+  try {
+    window.localStorage.setItem(RETENTION_KEY, new Date(time).toISOString());
+  } catch {
+    /* 저장소를 쓸 수 없으면 넘어갑니다. */
+  }
+}
+
+/**
+ * 세션 쿠키가 이미 사라진 뒤에도, 브라우저에 기억해 둔 만료 시각이 지났으면
+ * 이 브라우저에 남은 사주 입력·보드 초안을 지웁니다.
+ */
+export function clearExpiredLocalData(): number {
+  try {
+    const raw = window.localStorage.getItem(RETENTION_KEY);
+    if (!raw) return 0;
+    const time = Date.parse(raw);
+    if (!Number.isFinite(time) || time > Date.now()) return 0;
+    return clearStoredSajuData();
+  } catch {
+    return 0;
+  }
 }
 
 /** metadata 의 30일 보관 만료 시각 (없으면 null) */

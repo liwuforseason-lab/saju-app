@@ -8,6 +8,7 @@
  *    서버는 로그인한 계정의 것만 돌려줍니다.)
  */
 import type { FormState } from "@/lib/form";
+import { rememberLocalRetention } from "@/lib/local-saju-data";
 
 export interface MySajuRetention {
   days: number;
@@ -84,6 +85,7 @@ export function loadMySaju(force = false): Promise<MySaju | null> {
       };
       const parsed = toFormState(data?.saju);
       if (parsed && data?.retention) parsed.retention = data.retention;
+      rememberLocalRetention(data?.retention?.expiresAt);
       return parsed;
     } catch {
       return null;
@@ -153,6 +155,9 @@ export async function saveMySaju({
     }
 
     const saved = toFormState(data?.saju);
+    rememberLocalRetention(
+      (data as { retention?: { expiresAt?: string | null } } | null)?.retention?.expiresAt,
+    );
     cache = Promise.resolve(saved);
     if (typeof window !== "undefined") {
       // 같은 화면의 다른 컴포넌트(저장 버튼·칩 등)도 바로 맞춰 집니다.

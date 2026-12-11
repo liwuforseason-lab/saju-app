@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
+import LocalRetentionGuard from "@/components/site/LocalRetentionGuard";
 import "./globals.css";
 import "./dalbit.css";
 import { BRAND } from "@/lib/brand";
@@ -89,6 +90,7 @@ export default function RootLayout({
             crossOrigin="anonymous"
           />
         ) : null}
+        <LocalRetentionGuard />
         {children}
       </body>
     </html>
