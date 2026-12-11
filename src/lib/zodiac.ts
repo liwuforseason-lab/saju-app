@@ -262,7 +262,17 @@ const SAMHAP = [
   ["사", "유", "축"],
 ];
 
-type RelationType = "same" | "yukhap" | "samhap" | "chung" | "wonjin" | "none";
+export type RelationType = "same" | "yukhap" | "samhap" | "chung" | "wonjin" | "none";
+
+/** 관계 이름을 점수 화면에서 풀어 쓰기 위한 짧은 설명 */
+export const RELATION_NOTE: Record<RelationType, string> = {
+  same: "오늘 일진의 지지와 내 띠의 지지가 같습니다. 같은 기운이 두 번 겹쳐 힘이 세지는 날이에요.",
+  yukhap: "육합(六合) — 서로 끌어당기는 짝이 만났습니다. 사람과 일이 자연스럽게 이어지는 날이에요.",
+  samhap: "삼합(三合) — 세 지지가 힘을 모으는 관계입니다. 여럿이 함께할 때 성과가 커지는 날이에요.",
+  chung: "충(沖) — 정면으로 부딪히는 관계입니다. 급하게 밀기보다 한 박자 쉬어 가는 편이 좋아요.",
+  wonjin: "원진(怨嗔) — 서운함이 쌓이기 쉬운 관계입니다. 말을 한 번 더 곱씹어 보세요.",
+  none: "특별한 합도 충도 없는 담백한 관계입니다. 평소의 리듬을 지키면 안정적이에요.",
+};
 
 function relationOf(a: string, b: string): { type: RelationType; score: number; label: string } {
   if (a === b) return { type: "same", score: 6, label: "같은 기운이 겹치는 날" };
@@ -283,6 +293,21 @@ export interface ZodiacPart {
   text: string;
 }
 
+export interface ZodiacScoreBasis {
+  /** 기본 점수 */
+  base: number;
+  /** 오늘 일진과 이 띠의 관계로 더해지거나 빠지는 점수 */
+  relationPoints: number;
+  /** 같은 날에도 띠마다 다르게 잡히는 편차 (-6~+6) */
+  dailyDelta: number;
+  /** 조정 전 합계 */
+  raw: number;
+  /** 표시 범위(28~97)에 걸려 조정됐는지 */
+  adjusted: boolean;
+  min: number;
+  max: number;
+}
+
 export interface ZodiacFortune {
   animal: ZodiacAnimal;
   date: SeoulDate;
@@ -290,6 +315,7 @@ export interface ZodiacFortune {
   relationLabel: string;
   relationType: RelationType;
   score: number;
+  scoreBasis: ZodiacScoreBasis;
   tone: ZodiacTone;
   bandLabel: string;
   headline: string;
@@ -544,7 +570,11 @@ export function zodiacFortune(animal: ZodiacAnimal, date: SeoulDate): ZodiacFort
   const relation = relationOf(animal.zhi, day.zhi);
   const seed = hash(`${date.key}:${animal.key}:${day.ganja}`);
 
-  const score = clamp(58 + relation.score * 2 + (seed % 13) - 6, 28, 97);
+  const base = 58;
+  const relationPoints = relation.score * 2;
+  const dailyDelta = (seed % 13) - 6;
+  const raw = base + relationPoints + dailyDelta;
+  const score = clamp(raw, 28, 97);
   const tone = toneOf(score);
 
   const moneyScore = clamp(score + ((seed >> 2) % 15) - 7, 25, 98);
@@ -567,6 +597,15 @@ export function zodiacFortune(animal: ZodiacAnimal, date: SeoulDate): ZodiacFort
     relationLabel: relation.label,
     relationType: relation.type,
     score,
+    scoreBasis: {
+      base,
+      relationPoints,
+      dailyDelta,
+      raw,
+      adjusted: raw !== score,
+      min: 28,
+      max: 97,
+    },
     tone,
     bandLabel: bandLabel(score),
     headline: headlineOf(animal, tone, seed),

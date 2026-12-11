@@ -21,7 +21,7 @@ interface AdSlotProps {
  *
  * - NEXT_PUBLIC_ADSENSE_CLIENT(ca-pub-…) + 슬롯 ID → 지정 위치에 고정 광고
  * - 게시자 ID만 있고 슬롯 ID가 없으면 → 오토 광고(반응형) 자리
- * - 아무것도 없으면 → 레이아웃이 흔들리지 않도록 얇은 안내 자리
+ * - 게시자 ID가 없으면 → **아무것도 그리지 않습니다** (빈 AD 박스 금지 · 체크리스트 #19)
  *
  * 광고 단위 ID는 애드센스 > 광고 > 광고 단위별에서 만들고,
  * 만들지 않았다면 게시자 ID만 넣어도 오토 광고로 수익이 발생합니다.
@@ -53,25 +53,20 @@ export default function AdSlot({ variant, label }: AdSlotProps) {
     }
   }, [live]);
 
-  if (live) {
-    return (
-      <div className="adsense" data-ad-slot={variant} aria-label={label ?? "광고"}>
-        <ins
-          ref={insRef}
-          className="adsbygoogle"
-          style={{ display: "block", width: "100%" }}
-          data-ad-client={ADSENSE_CLIENT}
-          {...(slot ? { "data-ad-slot": slot } : {})}
-          data-ad-format="auto"
-          data-full-width-responsive="true"
-        />
-      </div>
-    );
-  }
+  // 게시자 ID가 없으면 광고 영역 자체를 렌더링하지 않습니다.
+  if (!live) return null;
 
   return (
-    <div className="adsense adsense--empty" data-ad-slot={variant} aria-hidden="true">
-      <span>AD</span>
+    <div className="adsense" data-ad-slot={variant} aria-label={label ?? "광고"}>
+      <ins
+        ref={insRef}
+        className="adsbygoogle"
+        style={{ display: "block", width: "100%" }}
+        data-ad-client={ADSENSE_CLIENT}
+        {...(slot ? { "data-ad-slot": slot } : {})}
+        data-ad-format="auto"
+        data-full-width-responsive="true"
+      />
     </div>
   );
 }

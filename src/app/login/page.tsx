@@ -10,6 +10,7 @@ import { getCurrentUser } from "@/lib/supabase/server";
 export const metadata: Metadata = {
   title: "로그인",
   description: "카카오 계정으로 로그인하면 내 사주와 궁합 보드를 저장할 수 있어요.",
+  robots: { index: false, follow: false, nocache: true },
 };
 
 const ERROR_MESSAGES: Record<string, string> = {

@@ -28,6 +28,7 @@ import { deleteProfile, deleteReading } from "./actions";
 export const metadata: Metadata = {
   title: "내 보관함",
   description: "저장한 사주와 풀이를 다시 보고 관리해요.",
+  robots: { index: false, follow: false, nocache: true },
 };
 
 export const dynamic = "force-dynamic";

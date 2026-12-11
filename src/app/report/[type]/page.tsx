@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ReportScreen from "@/components/report/ReportScreen";
-import { PRODUCTS, isReportType } from "@/lib/products";
+import { PRODUCTS, isReportType, reportPath } from "@/lib/products";
 
 interface Params {
   params: Promise<{ type: string }>;
@@ -15,6 +15,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title: `${product.title} — ${product.tagline}`,
     description: product.lead,
+    alternates: { canonical: reportPath(product.type) },
+    openGraph: {
+      title: `${product.title} — ${product.tagline}`,
+      description: product.lead,
+      url: reportPath(product.type),
+    },
   };
 }
 

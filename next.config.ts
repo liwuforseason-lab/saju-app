@@ -5,6 +5,18 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // 카카오 로그인 콜백 등에서 오는 쿼리스트링을 그대로 쓰기 위해 별도 rewrite 는 두지 않습니다.
   async headers() {
+    // 개인 결과·보관함·궁합·로그인·인증 API는 검색 색인에서 제외합니다.
+    // (페이지 robots 메타 + robots.txt와 함께 세 겹으로 막습니다.)
+    const noIndexSources = [
+      "/api/:path*",
+      "/auth/:path*",
+      "/my",
+      "/my/:path*",
+      "/login",
+      "/board",
+      "/saju",
+    ];
+
     return [
       {
         source: "/:path*",
@@ -18,6 +30,10 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      ...noIndexSources.map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
     ];
   },
 };

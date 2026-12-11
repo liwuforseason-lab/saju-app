@@ -7,8 +7,7 @@ import AuthChip from "@/components/auth/AuthChip";
 import BrandMark from "@/components/site/BrandMark";
 import DesktopNav from "@/components/site/DesktopNav";
 import { BRAND } from "@/lib/brand";
-import { COUPANG_DISCLOSURE, coupangItemUrl } from "@/lib/coupang";
-import { Saju } from "@/lib/saju";
+import { COUPANG_DISCLOSURE, COUPANG_REL, coupangItemUrl, coupangLinkLabel } from "@/lib/coupang";import { Saju } from "@/lib/saju";
 import type { Element } from "@/lib/saju/types";
 import { seoulToday, todaysZodiac } from "@/lib/zodiac";
 
@@ -174,23 +173,30 @@ export default function HomeLanding() {
 
         <section className="home-items" aria-label="개운템 추천">
           <div className="sec-head">
-            <p className="sec-head__kicker">부족한 기운 채우기</p>
-            <h2>달서당 개운템</h2>
+            <p className="sec-head__kicker">오행의 색과 소재</p>
+            <h2>부족한 기운을 채우는 참고 목록</h2>
             <p className="sec-head__desc">
-              사주에서 약한 오행을 곁에 두면 흐름이 부드러워져요. 내 사주를 보면
-              필요한 기운과 아이템을 바로 알려 드립니다.
+              사주에서 약한 오행의 색·소재를 일상에 더해 보는 참고 목록이에요. 내 사주를
+              보면 어떤 기운이 부족한지 알려 드리고, 점수와는 무관합니다.
             </p>
           </div>
 
+          <p className="affiliate-note">
+            <b>제휴 안내</b> — {COUPANG_DISCLOSURE}
+          </p>
+
           <div className="items-grid">
-            {ITEM_ELEMENTS.flatMap((elem) =>
-              (Saju.LUCKY_ITEMS[elem] ?? []).slice(0, 2).map((item, index) => (
+            {ITEM_ELEMENTS.map((elem) => {
+              const item = (Saju.LUCKY_ITEMS[elem] ?? [])[0];
+              if (!item) return null;
+              const url = coupangItemUrl(elem, 0, item.query, Saju.COUPANG_LINK_MAP);
+              return (
                 <a
                   className="item-card"
                   key={`${elem}-${item.name}`}
-                  href={coupangItemUrl(elem, index, item.query, Saju.COUPANG_LINK_MAP)}
+                  href={url}
                   target="_blank"
-                  rel="noopener noreferrer sponsored"
+                  rel={COUPANG_REL}
                 >
                   <span className="item-card__emoji" aria-hidden="true">
                     {item.emoji}
@@ -201,14 +207,17 @@ export default function HomeLanding() {
                     </small>
                     <b>{item.name}</b>
                     <span>{item.desc}</span>
+                    <span className="item-card__cta">{coupangLinkLabel(url)} →</span>
                   </span>
-                  <span className="item-card__cta">쿠팡 →</span>
                 </a>
-              )),
-            )}
+              );
+            })}
           </div>
 
-          <p className="disclosure">{COUPANG_DISCLOSURE}</p>
+          <p className="disclosure">
+            상품을 보든 보지 않든 사주 점수와 해설은 달라지지 않습니다. 링크는 쿠팡 검색
+            결과로 이동합니다.
+          </p>
         </section>
 
         <section className="home-about" aria-label="사주 안내">

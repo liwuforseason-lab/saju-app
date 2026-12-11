@@ -1548,3 +1548,133 @@ body {
     display: none;
   }
 }
+
+/* ───────────── 띠별 상세·안내 콘텐츠 (3단계) ───────────── */
+
+/* 표를 쓰는 안내 카드 */
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 12px;
+  font-size: 12.3px;
+}
+.mini-table th,
+.mini-table td {
+  border: 1px solid rgba(23, 32, 58, 0.1);
+  padding: 7px 9px;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.mini-table th {
+  background: rgba(246, 238, 224, 0.75);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.mini-table td b {
+  color: var(--ink);
+}
+
+/* 첫 문단만 조금 크게 */
+.prose-card .prose-lead {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+/* 띠 성격 키워드 */
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tag-list li {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(231, 206, 148, 0.22);
+  border: 1px solid rgba(196, 160, 92, 0.28);
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+
+/* 일상 장면 목록 */
+.scene-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.scene {
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: rgba(255, 252, 245, 0.92);
+  border: 1px solid rgba(196, 160, 92, 0.2);
+}
+.scene b {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 3px;
+}
+.scene p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+/* CTA 두 버튼 */
+.cta-band__btns {
+  display: grid;
+  gap: 8px;
+}
+
+.page-note {
+  margin: 18px 2px 0;
+  font-size: 11.3px;
+  line-height: 1.6;
+  color: rgba(23, 32, 58, 0.45);
+}
+
+/* 제휴 고지 — 상품보다 앞에, 읽기 쉬운 크기 */
+.affiliate-note {
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(231, 206, 148, 0.16);
+  border: 1px solid rgba(196, 160, 92, 0.26);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.affiliate-note b {
+  color: var(--ink);
+}
+
+/* 제휴 링크 버튼 문구가 길어져도 카드가 넘치지 않게 — 설명 아래 한 줄로 */
+.item-card__cta {
+  align-self: flex-start;
+  margin-top: 4px;
+  max-width: none;
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: normal;
+  color: var(--gold);
+}
+.item__cta {
+  margin-top: 3px;
+  max-width: none;
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: normal;
+}
+/* 설명을 두 줄에서 잘라내지 않고 세 줄까지 보여 줌 */
+.item__desc {
+  -webkit-line-clamp: 3;
+}

@@ -35,6 +35,13 @@ export const ADSENSE_SLOT_BOTTOM = read(process.env.NEXT_PUBLIC_ADSENSE_SLOT_BOT
 /** 광고가 실제로 붙는 상태인지 (게시자 ID만 있어도 오토 광고 가능) */
 export const isAdsenseReady = Boolean(ADSENSE_CLIENT);
 
+/**
+ * 구글 Search Console 소유 확인용 HTML 메타태그 값.
+ * 예: "abc123..." (Search Console이 주는 content 값만 넣으면 됩니다)
+ * 비어 있으면 메타태그를 출력하지 않습니다.
+ */
+export const GSC_VERIFICATION = read(process.env.NEXT_PUBLIC_GSC_VERIFICATION);
+
 /** ── 쿠팡 파트너스 ───────────────────────────────────────────── */
 export const COUPANG_PARTNER_ID =
   read(process.env.NEXT_PUBLIC_COUPANG_PARTNER_ID) || "AF6829761";

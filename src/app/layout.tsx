@@ -4,7 +4,7 @@ import LocalRetentionGuard from "@/components/site/LocalRetentionGuard";
 import "./globals.css";
 import "./dalbit.css";
 import { BRAND } from "@/lib/brand";
-import { ADSENSE_CLIENT, SITE_URL } from "@/lib/env";
+import { ADSENSE_CLIENT, GSC_VERIFICATION, SITE_URL } from "@/lib/env";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -48,6 +48,9 @@ export const metadata: Metadata = {
     images: ["/assets/dalbit/og.jpg"],
   },
   robots: { index: true, follow: true },
+  ...(GSC_VERIFICATION
+    ? { verification: { google: GSC_VERIFICATION } }
+    : {}),
   ...(ADSENSE_CLIENT
     ? { other: { "google-adsense-account": ADSENSE_CLIENT } }
     : {}),
