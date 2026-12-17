@@ -4,6 +4,8 @@ import BottomTabs from "@/components/kid/BottomTabs";
 import ProductGrid from "@/components/kid/ProductGrid";
 import SiteFooter from "@/components/SiteFooter";
 import AuthChip from "@/components/auth/AuthChip";
+import HomePersonalFortune from "@/components/home/HomePersonalFortune";
+import InstallPrompt from "@/components/pwa/InstallPrompt";
 import BrandMark from "@/components/site/BrandMark";
 import DesktopNav from "@/components/site/DesktopNav";
 import { BRAND } from "@/lib/brand";
@@ -98,6 +100,8 @@ export default function HomeLanding() {
 
       {/* ───────────────────────── 본문 ───────────────────────── */}
       <main className="home-main" id="start">
+        <HomePersonalFortune />
+
         <section className="home-entries" aria-label="바로가기">
           {ENTRY.map((entry) => (
             <Link className="entry" href={entry.href} key={entry.href} prefetch={false}>
@@ -115,6 +119,8 @@ export default function HomeLanding() {
             </Link>
           ))}
         </section>
+
+        <InstallPrompt />
 
         <AdSlot variant="top" />
 

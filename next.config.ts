@@ -15,6 +15,8 @@ const nextConfig: NextConfig = {
       "/login",
       "/board",
       "/saju",
+      "/profiles",
+      "/settings",
     ];
 
     return [
@@ -28,6 +30,22 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
+        ],
+      },
+      // 서비스 워커·매니페스트는 항상 새 버전을 확인하게 합니다(캐시 고정 금지).
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
+      {
+        source: "/manifest.webmanifest",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
+          { key: "Content-Type", value: "application/manifest+json; charset=utf-8" },
         ],
       },
       ...noIndexSources.map((source) => ({

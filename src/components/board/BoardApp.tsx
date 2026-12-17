@@ -14,6 +14,7 @@ import BrandMark from "@/components/site/BrandMark";
 import ShareMenu from "@/components/share/ShareMenu";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 import BirthFields, { EMPTY_BIRTH, type BirthValue } from "./BirthFields";
+import ProfilePicker from "@/components/profiles/ProfilePicker";
 import HubMap from "./HubMap";
 import RankList from "./RankList";
 import {
@@ -458,9 +459,9 @@ function BoardScreen() {
   const viewerIsOwner = boardId ? isOwner : true;
 
   /* ------------------------------------------------------- 내 보드 시작하기 */
-  const startBoard = () => {
+  const startBoard = (override?: NormalizedBirth) => {
     if (!engine) return;
-    const birth: NormalizedBirth = {
+    const birth: NormalizedBirth = override ?? {
       name: setupName.trim(),
       gender: setupBirth.gender,
       calendar: setupBirth.calendar,
@@ -900,6 +901,34 @@ function BoardScreen() {
               주변에 놓여요.
             </p>
 
+            <ProfilePicker
+              compact
+              current={setupBirth}
+              label="저장한 사주에서 불러오기"
+              onPick={(profile) => {
+                setSetupName(profile.name);
+                setSetupBirth({
+                  gender: profile.gender,
+                  calendar: profile.calendar,
+                  leap: profile.leap,
+                  year: profile.year,
+                  month: profile.month,
+                  day: profile.day,
+                  timeIndex: profile.timeIndex,
+                });
+                startBoard({
+                  name: profile.name,
+                  gender: profile.gender,
+                  calendar: profile.calendar,
+                  leap: profile.leap,
+                  year: profile.year,
+                  month: profile.month,
+                  day: profile.day,
+                  timeIndex: profile.timeIndex,
+                });
+              }}
+            />
+
             <div className="field field--tight">
               <label className="field__label" htmlFor="board-name">
                 내 닉네임 <span className="field__opt">선택</span>
@@ -935,7 +964,7 @@ function BoardScreen() {
               </p>
             ) : null}
 
-            <button className="btn btn--primary btn--full" type="button" onClick={startBoard} disabled={!engine}>
+            <button className="btn btn--primary btn--full" type="button" onClick={() => startBoard()} disabled={!engine}>
               궁합 보드 열기 <span className="btn__arrow">→</span>
             </button>
             <p className="hint">

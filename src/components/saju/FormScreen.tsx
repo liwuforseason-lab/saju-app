@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import InputPrivacyNote from "@/components/site/InputPrivacyNote";
 import BirthTimeInput from "@/components/birth/BirthTimeInput";
+import ProfilePicker from "@/components/profiles/ProfilePicker";
+import type { SajuProfile } from "@/lib/saju-profiles";
 import { YEAR_MIN, type FormState } from "@/lib/form";
 import { seoulToday } from "@/lib/seoul-date";
 import { daysInSolarMonth } from "@/lib/birth-validation";
@@ -17,6 +19,8 @@ interface FormScreenProps {
   busy: boolean;
   /** 로그인한 계정에 저장된 '내 사주'가 있으면 이름(없으면 빈 문자열). */
   savedName?: string | null;
+  /** 저장한 사주 프로필을 고르면 그 값으로 바로 풀이합니다. */
+  onPickProfile?: (profile: SajuProfile) => void;
 }
 
 function daysInMonth(year: number, month: number, lunar: boolean): number {
@@ -33,6 +37,7 @@ export default function FormScreen({
   error,
   busy,
   savedName = null,
+  onPickProfile,
 }: FormScreenProps) {
   const { show } = useToast();
 
@@ -110,6 +115,10 @@ export default function FormScreen({
           <p className="hint hint--saved">
             저장된 내 사주로 채워 뒀어요. 그대로 <b>사주 풀어보기</b>를 누르면 돼요.
           </p>
+        ) : null}
+
+        {onPickProfile ? (
+          <ProfilePicker onPick={onPickProfile} current={form} compact />
         ) : null}
 
         <div className="field">

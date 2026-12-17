@@ -235,9 +235,12 @@ export default async function MyPage() {
             <div className="empty-state">
               아직 저장한 프로필이 없어요.
               <br />
-              <Link href="/saju">사주를 보고 “내 사주에 저장”을 눌러 보세요.</Link>
+              <Link href="/profiles">가족·연인·친구 사주를 저장해 두기 →</Link>
             </div>
           )}
+          <p className="hint" style={{ marginTop: 10 }}>
+            <Link href="/profiles">사주 프로필 관리에서 추가·수정하고 한 번에 불러오기 →</Link>
+          </p>
         </section>
 
         <section className="mypage-section">

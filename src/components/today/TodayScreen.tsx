@@ -5,6 +5,7 @@ import Link from "next/link";
 import AdSlot from "@/components/ads/AdSlot";
 import { useMySaju } from "@/components/auth/useMySaju";
 import BirthFields, { EMPTY_BIRTH, type BirthValue } from "@/components/board/BirthFields";
+import ProfilePicker from "@/components/profiles/ProfilePicker";
 import BottomTabs from "@/components/kid/BottomTabs";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
@@ -14,6 +15,7 @@ import { PRODUCTS, dayKey, reportPath } from "@/lib/products";
 import { seoulToday } from "@/lib/seoul-date";
 import { validateBirth } from "@/lib/birth-validation";
 import { isBirthComplete, readSajuInput, saveSajuInput } from "@/lib/browser-session";
+import type { SajuProfile } from "@/lib/saju-profiles";
 import {
   inRange,
   longLabel,
@@ -83,14 +85,30 @@ export default function TodayScreen() {
   const { saju: mySaju, loading: mySajuLoading } = useMySaju();
   const prefilled = useRef(false);
   const [filledFrom, setFilledFrom] = useState<"saved" | "recent" | null>(null);
+  /** 홈·프로필에서 '이 사주로 바로 보기'로 들어왔는지 (?run=1) */
+  const autoRunRef = useRef(false);
+  const [pendingAutoRun, setPendingAutoRun] = useState<{ name: string; birth: BirthValue } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("run") === "1") {
+        autoRunRef.current = true;
+        window.history.replaceState(null, "", "/today");
+      }
+    } catch {
+      /* 주소를 읽지 못해도 폼으로 시작합니다. */
+    }
+  }, []);
 
   useEffect(() => {
     if (prefilled.current) return;
     const shared = readSajuInput();
     if (shared && isBirthComplete(shared)) {
       prefilled.current = true;
-      setName(shared.name);
-      setBirth({
+      const nextBirth: BirthValue = {
         gender: shared.gender,
         calendar: shared.calendar,
         leap: shared.leap,
@@ -98,15 +116,20 @@ export default function TodayScreen() {
         month: shared.month,
         day: shared.day,
         timeIndex: shared.timeIndex,
-      });
+      };
+      setName(shared.name);
+      setBirth(nextBirth);
       setFilledFrom("recent");
+      if (autoRunRef.current) {
+        autoRunRef.current = false;
+        setPendingAutoRun({ name: shared.name, birth: nextBirth });
+      }
       return;
     }
     if (mySajuLoading) return;
     prefilled.current = true;
     if (!mySaju) return;
-    setName(mySaju.name);
-    setBirth({
+    const nextBirth: BirthValue = {
       gender: mySaju.gender,
       calendar: mySaju.calendar,
       leap: mySaju.leap,
@@ -114,70 +137,109 @@ export default function TodayScreen() {
       month: mySaju.month,
       day: mySaju.day,
       timeIndex: mySaju.timeIndex,
-    });
+    };
+    setName(mySaju.name);
+    setBirth(nextBirth);
     setFilledFrom("saved");
+    if (autoRunRef.current) {
+      autoRunRef.current = false;
+      setPendingAutoRun({ name: mySaju.name, birth: nextBirth });
+    }
   }, [mySaju, mySajuLoading]);
 
   useEffect(() => {
     void import("@/lib/saju").then((module) => setEngine(module.Saju));
   }, []);
 
-  const draw = useCallback(async () => {
-    if (!engine) return;
-    const invalid = validateBirth({
-      calendar: birth.calendar,
-      leap: birth.calendar === "lunar" ? birth.leap : false,
-      year: birth.year,
-      month: birth.month,
-      day: birth.day,
-    });
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const input: SajuInput = {
-        name: name.trim(),
-        gender: birth.gender,
-        calendar: birth.calendar,
-        leap: birth.calendar === "lunar" ? birth.leap : false,
-        year: birth.year,
-        month: birth.month,
-        day: birth.day,
-        timeIndex: birth.timeIndex,
-      };
-      const computed = engine.computeSaju(input);
-      if (!computed.today) throw new Error("오늘의 일진을 계산하지 못했어요.");
-
-      dayCache.current.clear();
-      weekCache.current.clear();
-      monthCache.current.clear();
-      setResult(computed);
-      setNatal(input);
-      const start = todayYmd();
-      setSelected(start);
-      setMonth({ year: start.year, month: start.month });
-      setCalDetail(null);
-      if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "auto" });
-      // 다른 사주 화면(/saju·/board·/report)도 같은 생년월일을 이어서 씁니다.
-      saveSajuInput({ name, ...birth });
-
-      const key = `saju-today:${dayKey()}:${birth.year}${pad2(birth.month)}${pad2(birth.day)}`;
-      try {
-        const seen = window.localStorage.getItem(key);
-        setNote(seen ? "오늘 이미 뽑은 운세예요. 같은 날 다시 봐도 결과는 같아요." : null);
-        window.localStorage.setItem(key, "1");
-      } catch {
-        setNote(null);
+  const draw = useCallback(
+    async (override?: { name?: string; birth?: BirthValue }) => {
+      if (!engine) return;
+      const useName = override?.name ?? name;
+      const useBirth = override?.birth ?? birth;
+      const invalid = validateBirth({
+        calendar: useBirth.calendar,
+        leap: useBirth.calendar === "lunar" ? useBirth.leap : false,
+        year: useBirth.year,
+        month: useBirth.month,
+        day: useBirth.day,
+      });
+      if (invalid) {
+        setError(invalid);
+        return;
       }
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "생년월일을 다시 확인해 주세요.");
-    } finally {
-      setBusy(false);
-    }
-  }, [birth, engine, name]);
+      setBusy(true);
+      setError(null);
+      try {
+        const input: SajuInput = {
+          name: useName.trim(),
+          gender: useBirth.gender,
+          calendar: useBirth.calendar,
+          leap: useBirth.calendar === "lunar" ? useBirth.leap : false,
+          year: useBirth.year,
+          month: useBirth.month,
+          day: useBirth.day,
+          timeIndex: useBirth.timeIndex,
+        };
+        const computed = engine.computeSaju(input);
+        if (!computed.today) throw new Error("오늘의 일진을 계산하지 못했어요.");
+
+        dayCache.current.clear();
+        weekCache.current.clear();
+        monthCache.current.clear();
+        setResult(computed);
+        setNatal(input);
+        const start = todayYmd();
+        setSelected(start);
+        setMonth({ year: start.year, month: start.month });
+        setCalDetail(null);
+        if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "auto" });
+        // 다른 사주 화면(/saju·/board·/report)도 같은 생년월일을 이어서 씁니다.
+        saveSajuInput({ name: useName, ...useBirth });
+
+        const key = `saju-today:${dayKey()}:${useBirth.year}${pad2(useBirth.month)}${pad2(useBirth.day)}`;
+        try {
+          const seen = window.localStorage.getItem(key);
+          setNote(
+            seen ? "오늘 이미 뽑은 운세예요. 같은 날 다시 봐도 결과는 같아요." : null,
+          );
+          window.localStorage.setItem(key, "1");
+        } catch {
+          setNote(null);
+        }
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : "생년월일을 다시 확인해 주세요.");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [birth, engine, name],
+  );
+
+  // 프로필에서 고른 사주·?run=1 로 들어온 사주로 바로 계산합니다.
+  useEffect(() => {
+    if (!pendingAutoRun || !engine) return;
+    const pending = pendingAutoRun;
+    setPendingAutoRun(null);
+    void draw({ name: pending.name, birth: pending.birth });
+  }, [pendingAutoRun, engine, draw]);
+
+  const pickProfile = useCallback(
+    (profile: SajuProfile) => {
+      const nextBirth: BirthValue = {
+        gender: profile.gender,
+        calendar: profile.calendar,
+        leap: profile.leap,
+        year: profile.year,
+        month: profile.month,
+        day: profile.day,
+        timeIndex: profile.timeIndex,
+      };
+      setName(profile.name);
+      setBirth(nextBirth);
+      void draw({ name: profile.name, birth: nextBirth });
+    },
+    [draw],
+  );
 
   /** 날짜 하나의 운세 (캐시 사용) */
   const dayFortuneOf = useCallback(
@@ -300,6 +362,7 @@ export default function TodayScreen() {
 
         {!result ? (
           <section className="card">
+            <ProfilePicker onPick={pickProfile} current={birth} compact />
             <div className="field field--tight">
               <label className="field__label" htmlFor="today-name">
                 이름 (선택)

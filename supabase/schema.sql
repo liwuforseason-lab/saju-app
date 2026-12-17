@@ -25,7 +25,7 @@ create table if not exists public.saju_profiles (
   user_id uuid not null references auth.users (id) on delete cascade,
   name text not null default '나',
   relation text not null default 'self'
-    check (relation in ('self', 'family', 'friend', 'other')),
+    check (relation in ('self', 'lover', 'family', 'friend', 'other')),
   gender text not null default 'n' check (gender in ('n', 'f', 'm')),
   calendar text not null default 'solar' check (calendar in ('solar', 'lunar')),
   is_leap_month boolean not null default false,

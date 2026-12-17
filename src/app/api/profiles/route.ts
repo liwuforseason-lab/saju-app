@@ -6,9 +6,21 @@ import { asString, isRecord, normalizeBirth, oneOf } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
-const RELATIONS = ["self", "family", "friend", "other"] as const;
+/**
+ * 관계 태그 — 화면의 본인·연인·가족·친구·기타.
+ * DB 의 check 제약이 'lover'를 아직 모르는 경우(마이그레이션 전)에는 'other'로 저장하고
+ * 화면 표시용 태그는 브라우저가 기억합니다. (lib/saju-profiles.ts)
+ */
+const RELATIONS = ["self", "lover", "family", "friend", "other"] as const;
 
-/** GET /api/profiles — 내 사주·지인 사주 목록 */
+/** relation check 위반(마이그레이션 전)인지 */
+function isRelationConstraintError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "23514") return true;
+  return /relation|check constraint/i.test(error.message ?? "");
+}
+
+/** GET /api/profiles — 내 사주·지인 사주 목록 (로그인한 본인 행만) */
 export async function GET() {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
@@ -16,6 +28,7 @@ export async function GET() {
   const { data, error } = await auth.supabase
     .from("saju_profiles")
     .select("*")
+    .eq("user_id", auth.user.id)
     .order("updated_at", { ascending: false });
 
   if (error) {
@@ -43,33 +56,54 @@ export async function POST(request: Request) {
     return jsonError(400, "invalid_birth", "생년월일을 다시 확인해 주세요.");
   }
 
-  const relation: ProfileRelation =
-    oneOf(body.relation, RELATIONS) ?? "self";
+  const relation: ProfileRelation = oneOf(body.relation, RELATIONS) ?? "self";
   const memo = asString(body.memo, 200);
 
-  const { data, error } = await auth.supabase
+  const record = {
+    user_id: auth.user.id,
+    name: birth.name || (relation === "self" ? "나" : "지인"),
+    gender: birth.gender,
+    calendar: birth.calendar,
+    is_leap_month: birth.leap,
+    birth_year: birth.year,
+    birth_month: birth.month,
+    birth_day: birth.day,
+    birth_time_index: birth.timeIndex,
+    memo,
+  };
+
+  let insertRelation: ProfileRelation = relation;
+  let { data, error } = await auth.supabase
     .from("saju_profiles")
-    .insert({
-      user_id: auth.user.id,
-      name: birth.name || (relation === "self" ? "나" : "지인"),
-      relation,
-      gender: birth.gender,
-      calendar: birth.calendar,
-      is_leap_month: birth.leap,
-      birth_year: birth.year,
-      birth_month: birth.month,
-      birth_day: birth.day,
-      birth_time_index: birth.timeIndex,
-      memo,
-    })
+    .insert({ ...record, relation: insertRelation })
     .select("*")
     .single();
+
+  // '연인'을 모르는 DB 라면 기타로 저장해 저장 자체는 실패하지 않게 합니다.
+  if (error && relation === "lover" && isRelationConstraintError(error)) {
+    insertRelation = "other";
+    ({ data, error } = await auth.supabase
+      .from("saju_profiles")
+      .insert({ ...record, relation: insertRelation })
+      .select("*")
+      .single());
+  }
 
   if (error || !data) {
     return jsonError(500, "create_failed", "프로필을 저장하지 못했어요.");
   }
 
+  // '본인' 프로필은 하나만 남깁니다. (다른 본인 행은 기타로 내림)
+  if (relation === "self") {
+    await auth.supabase
+      .from("saju_profiles")
+      .update({ relation: "other" })
+      .eq("user_id", auth.user.id)
+      .eq("relation", "self")
+      .neq("id", (data as { id: string }).id);
+  }
+
   await touchRetention(auth.supabase);
 
-  return NextResponse.json({ profile: data }, { status: 201 });
+  return NextResponse.json({ profile: data, storedRelation: insertRelation }, { status: 201 });
 }

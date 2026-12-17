@@ -1,0 +1,56 @@
+{
+  "name": "달서당 — 무료 사주·오늘의 운세",
+  "short_name": "달서당",
+  "description": "태어난 순간의 여덟 글자로 오늘의 기운을 읽는 무료 사주·운세 앱.",
+  "id": "/",
+  "start_url": "/?src=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0B1226",
+  "theme_color": "#0B1226",
+  "lang": "ko",
+  "dir": "ltr",
+  "categories": ["lifestyle", "entertainment"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "오늘의 운세",
+      "short_name": "오늘운세",
+      "url": "/today",
+      "description": "오늘 하루의 기운 보기"
+    },
+    {
+      "name": "내 사주 프로필",
+      "short_name": "프로필",
+      "url": "/profiles",
+      "description": "가족·연인 사주 불러오기"
+    }
+  ]
+}

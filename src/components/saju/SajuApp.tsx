@@ -27,6 +27,7 @@ import {
   saveSajuDraft,
 } from "@/lib/browser-session";
 import { clearPendingSaju, peekPendingSaju, rememberPendingSaju, sameBirth } from "@/lib/my-saju";
+import { profileToForm, setActiveProfileId } from "@/lib/saju-profiles";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 
 type Step = "intro" | "form" | "loading" | "result";
@@ -358,6 +359,12 @@ function SajuFlow() {
             error={error}
             busy={busy}
             savedName={mySaju ? mySaju.name || "" : null}
+            onPickProfile={(profile) => {
+              const next = profileToForm(profile);
+              setActiveProfileId(profile.id);
+              setForm(next);
+              void runSaju(next);
+            }}
           />
         ) : null}
 

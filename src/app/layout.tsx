@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import LocalRetentionGuard from "@/components/site/LocalRetentionGuard";
+import NotifyScheduler from "@/components/notify/NotifyScheduler";
+import ServiceWorkerRegister from "@/components/pwa/ServiceWorkerRegister";
 import "./globals.css";
 import "./dalbit.css";
+import "./v3.css";
 import { BRAND } from "@/lib/brand";
 import { ADSENSE_CLIENT, GSC_VERIFICATION, SITE_URL } from "@/lib/env";
 
@@ -47,6 +50,21 @@ export const metadata: Metadata = {
     images: ["/assets/dalbit/og.jpg"],
   },
   robots: { index: true, follow: true },
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: BRAND.name,
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: { telephone: false },
   ...(GSC_VERIFICATION
     ? { verification: { google: GSC_VERIFICATION } }
     : {}),
@@ -93,6 +111,8 @@ export default function RootLayout({
       </head>
       <body>
         <LocalRetentionGuard />
+        <ServiceWorkerRegister />
+        <NotifyScheduler />
         {children}
       </body>
     </html>

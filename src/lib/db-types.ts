@@ -1,6 +1,6 @@
 /** DB 테이블 행 타입 (supabase/schema.sql 과 1:1 대응) */
 
-export type ProfileRelation = "self" | "family" | "friend" | "other";
+export type ProfileRelation = "self" | "lover" | "family" | "friend" | "other";
 export type ReadingKind = "basic" | "compat" | "deep" | "paid";
 
 export interface SajuProfileRow {
@@ -36,6 +36,7 @@ export interface SajuReadingRow {
 
 export const RELATION_LABEL: Record<ProfileRelation, string> = {
   self: "나",
+  lover: "연인",
   family: "가족",
   friend: "지인",
   other: "기타",

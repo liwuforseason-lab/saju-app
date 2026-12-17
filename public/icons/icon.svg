@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="달서당 — 초승달과 별">
+  <defs>
+    <linearGradient id="dalbit-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0B1226" />
+      <stop offset="1" stop-color="#1A2545" />
+    </linearGradient>
+    <linearGradient id="dalbit-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F0DCA8" />
+      <stop offset="1" stop-color="#C4A05C" />
+    </linearGradient>
+    <mask id="dalbit-moon" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="black" />
+      <circle cx="256" cy="276" r="154" fill="white" />
+      <circle cx="336" cy="224" r="135" fill="black" />
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="113" fill="url(#dalbit-bg)" />
+  <rect width="512" height="512" rx="113" fill="url(#dalbit-gold)" mask="url(#dalbit-moon)" />
+  <path
+    d="M398 76l12 31 31 12-31 12-12 31-12-31-31-12 31-12z"
+    fill="#F0DCA8"
+    opacity="0.95"
+  />
+</svg>
