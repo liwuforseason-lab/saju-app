@@ -434,20 +434,7 @@ export function forgetAccountTag(profileId: string): void {
   }
 }
 
-/** DB relation ↔ 화면 태그 */
-export function relationToDb(tag: ProfileTag): "self" | "lover" | "family" | "friend" | "other" {
-  return tag;
-}
-
 export function relationFromDb(value: unknown): ProfileTag {
   if (value === "self" || value === "family" || value === "friend" || value === "lover") return value;
   return "other";
-}
-
-/* ------------------------------------------------------------------ 프로필 → 알림 문구용 */
-
-/** 오늘의 운세 요약에 쓰는 한 줄 (이름이 있으면 붙여 줍니다) */
-export function profileDisplayName(profile: SajuProfile | null, fallback = "내"): string {
-  const name = profile?.name?.trim();
-  return name ? `${name} 님` : fallback;
 }

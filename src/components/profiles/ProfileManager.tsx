@@ -413,9 +413,11 @@ export default function ProfileManager() {
 
       <div className="profiles__foot">
         <p className="hint">
-          {remaining > 0
-            ? `${account ? "계정" : "이 브라우저"}에 ${remaining}명 더 저장할 수 있어요.`
-            : `저장은 ${PROFILE_MAX}명까지예요. 쓰지 않는 프로필을 지우고 새로 저장해 주세요.`}
+          {account
+            ? "계정에는 인원 제한 없이 저장할 수 있어요(마지막 저장부터 30일 보관)."
+            : remaining > 0
+              ? `이 브라우저에는 ${remaining}명 더 저장할 수 있어요.`
+              : `이 브라우저 저장은 ${PROFILE_MAX}명까지예요. 쓰지 않는 프로필을 지우고 새로 저장해 주세요.`}
         </p>
         <Link className="btn btn--soft btn--sm" href="/settings" prefetch={false}>
           ⏰ 오늘의 운세 알림 설정
