@@ -191,17 +191,21 @@ export default function ProfileManager() {
 
   return (
     <div className="profiles">
-      <div className={`notice ${account ? "notice--info" : "notice--info"}`} id="profiles-storage">
+      <div className="notice notice--info" id="profiles-storage">
         <p className="notice__title">
           <span className="notice__badge" aria-hidden="true">
-            {account ? "🔐" : "🌙"}
+            {loading ? "⏳" : account ? "🔐" : "🌙"}
           </span>
-          {account
-            ? `계정에 저장돼요 · 마지막 저장부터 ${LOCAL_RETENTION_DAYS}일 보관`
-            : `이 브라우저에만 저장돼요 · ${LOCAL_RETENTION_DAYS}일 뒤 자동 삭제`}
+          {loading
+            ? "저장한 사주를 확인하는 중이에요"
+            : account
+              ? `계정에 저장돼요 · 마지막 저장부터 ${LOCAL_RETENTION_DAYS}일 보관`
+              : `이 브라우저에만 저장돼요 · ${LOCAL_RETENTION_DAYS}일 뒤 자동 삭제`}
         </p>
         <p>
-          {account ? (
+          {loading ? (
+            <>로그인 여부에 따라 저장 위치가 달라져요. 잠시만 기다려 주세요.</>
+          ) : account ? (
             <>
               로그인한 계정에 저장되어 다른 기기에서도 불러올 수 있어요. 마지막 저장(또는 로그인)
               시점부터 {LOCAL_RETENTION_DAYS}일이 지나면 서버에서 자동으로 지워지고, 다른 사람

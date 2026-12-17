@@ -97,6 +97,7 @@ export interface SajuProfilesApi {
  */
 export function useSajuProfiles(): SajuProfilesApi {
   const { user, loading: authLoading } = useAuth();
+  const busyLoading = authLoading;
   const loggedIn = Boolean(user);
   const [profiles, setProfiles] = useState<SajuProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -199,6 +200,10 @@ export function useSajuProfiles(): SajuProfilesApi {
       if (!normalized) {
         return { ok: false, message: "생년월일을 다시 확인해 주세요." };
       }
+      // 로그인 상태를 아직 확인하는 중이면, 계정 저장 대신 브라우저에 저장되는 일이 없게 기다립니다.
+      if (busyLoading || loading) {
+        return { ok: false, message: "로그인 상태를 확인하는 중이에요. 잠시 후 다시 눌러 주세요." };
+      }
       const displayName = normalized.name || (normalized.relation === "self" ? "나" : "지인");
 
       if (!loggedIn) {
@@ -253,7 +258,7 @@ export function useSajuProfiles(): SajuProfilesApi {
         setSaving(false);
       }
     },
-    [fetchAccount, loggedIn],
+    [busyLoading, fetchAccount, loading, loggedIn],
   );
 
   const remove = useCallback(
@@ -276,6 +281,7 @@ export function useSajuProfiles(): SajuProfilesApi {
         }
         forgetAccountTag(id);
         if (getActiveProfileId() === id) setActiveProfileId(null);
+        requestId.current += 1;
         setProfiles((prev) => prev.filter((profile) => profile.id !== id));
         return { ok: true };
       } catch {
