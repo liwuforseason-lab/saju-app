@@ -21,7 +21,9 @@ import {
 import { seoulToday } from "@/lib/seoul-date";
 import { validateBirth, futureBirthMessage } from "@/lib/birth-validation";
 import {
+  isBirthComplete,
   readSajuDraft,
+  readSajuInput,
   saveSajuDraft,
 } from "@/lib/browser-session";
 import { clearPendingSaju, peekPendingSaju, rememberPendingSaju, sameBirth } from "@/lib/my-saju";
@@ -58,6 +60,8 @@ function SajuFlow() {
 
   /** 저장된 내 사주는 한 번만 폼에 채웁니다(사용자가 고친 값을 덮지 않도록). */
   const prefilled = useRef(false);
+  /** 이 탭에서 마지막으로 넣은 생년월일 (인트로의 '이어서 보기') */
+  const [recentInput, setRecentInput] = useState<FormState | null>(null);
   /** 로그인 전에 보던 사주는 로그인 직후 한 번만 자동 저장합니다. */
   const pendingHandled = useRef(false);
   const resultRef = useRef<SajuResult | null>(null);
@@ -147,22 +151,14 @@ function SajuFlow() {
   );
 
   // 주소에 실린 값(예전 공유 링크) 또는 새로고침 시 브라우저에 남긴 입력으로 화면을 잇습니다.
+  // 이 탭에서 다른 사주 화면(/today·/board·/report)에 넣은 입력도 그대로 이어받습니다.
   useEffect(() => {
     if (sharedLinkHandled || search === null) return;
     setSharedLinkHandled(true);
 
     const params = new URLSearchParams(search);
-
-    // 홈의 '내 사주팔자 바로 확인하기' 처럼 입력 폼으로 바로 들어오는 경우
-    if (params.get("start") === "form") {
-      try {
-        window.history.replaceState(null, "", "/saju");
-      } catch {
-        /* 주소를 바꾸지 못해도 폼은 그대로 엽니다. */
-      }
-      setStep("form");
-      return;
-    }
+    const shared = readSajuInput();
+    const hasShared = isBirthComplete(shared);
 
     if (search) {
       const parsed = formFromSearchParams(params);
@@ -173,15 +169,51 @@ function SajuFlow() {
       }
     }
 
-    // 이 탭에 남긴 입력이 있으면(새로고침·뒤로가기·'다시 보기' 클릭) 그 사주를 그대로 보여 줍니다.
+    // 홈·'저장 삭제' 뒤처럼 입력 폼으로 바로 들어오는 경우 (보던 결과보다 먼저)
+    if (params.get("start") === "form") {
+      try {
+        window.history.replaceState(null, "", "/saju");
+      } catch {
+        /* 주소를 바꾸지 못해도 폼은 그대로 엽니다. */
+      }
+      if (hasShared && shared) {
+        setForm(shared);
+        setRecentInput(shared);
+      }
+      setStep("form");
+      return;
+    }
+
+    // 새로고침·뒤로가기로 들어왔거나 방금 넘어온 이동이면 보던 사주를 그대로 보여 줍니다.
     const draft = readSajuDraft();
-    if (draft) {
+    if (draft && isBirthComplete(draft)) {
       setForm(draft);
+      if (hasShared) setRecentInput(shared);
       void runSaju(draft, { keepUrl: true });
+      return;
+    }
+
+    // 홈·다른 화면에서 '내 사주 바로 보기'로 들어온 경우(?start=run) — 최근 입력으로 바로 풉니다.
+    if (params.get("start") === "run" && hasShared && shared) {
+      try {
+        window.history.replaceState(null, "", "/saju");
+      } catch {
+        /* 주소를 바꾸지 못해도 풀이는 그대로 진행합니다. */
+      }
+      setForm(shared);
+      void runSaju(shared, { keepUrl: true });
+      return;
+    }
+
+    // 인트로부터 시작하되, 이 탭에서 넣은 값이 있으면 채워 두고 '이어서 보기'를 보여 줍니다.
+    if (hasShared && shared) {
+      setForm(shared);
+      setRecentInput(shared);
     }
   }, [search, runSaju, sharedLinkHandled]);
 
   // 로그인한 상태로 들어오면 저장된 내 사주를 폼에 채워 둡니다.
+  // (이 탭에서 방금 넣은 값이 있으면 그 값이 우선입니다)
   useEffect(() => {
     if (prefilled.current || mySajuLoading) return;
     if (search === null) return;
@@ -191,6 +223,7 @@ function SajuFlow() {
       return;
     }
     prefilled.current = true;
+    if (isBirthComplete(readSajuInput())) return;
     if (!mySaju) return;
     setForm(mySaju);
   }, [mySaju, mySajuLoading, search]);
@@ -307,6 +340,12 @@ function SajuFlow() {
             onStart={() => setStep("form")}
             savedName={mySaju ? mySaju.name || "" : null}
             onViewSaved={mySaju ? openSavedSaju : undefined}
+            recentInput={
+              recentInput && !(mySaju && sameBirth(recentInput, mySaju)) ? recentInput : null
+            }
+            onViewRecent={
+              recentInput ? () => void runSaju(recentInput) : undefined
+            }
           />
         ) : null}
 

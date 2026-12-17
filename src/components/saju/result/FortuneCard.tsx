@@ -18,12 +18,7 @@ export default function FortuneCard({ result }: Props) {
   const grown = useGrow();
 
   return (
-    <article className="card reveal">
-      <div className="card__head">
-        <h3>올해의 세 가지 운</h3>
-        <span className="card__sub">2026 병오년 기준</span>
-      </div>
-
+    <>
       <div className="fortune-list">
         {DEFS.map((def) => {
           const fortune = result.fortune[def.key];
@@ -62,6 +57,6 @@ export default function FortuneCard({ result }: Props) {
           );
         })}
       </div>
-    </article>
+    </>
   );
 }

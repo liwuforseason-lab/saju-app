@@ -1,6 +1,7 @@
 "use client";
 
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
+import Term from "./Term";
 
 interface Props {
   engine: SajuEngine;
@@ -27,18 +28,7 @@ export default function PillarsCard({ engine, result }: Props) {
   }
 
   return (
-    <article className="card card--pillars reveal">
-      <div className="card__head">
-        <h3>
-          사주팔자 <span className="card__small">四柱八字</span>
-        </h3>
-        {result.jieqi ? (
-          <span className="chip chip--ghost">
-            {result.jieqi.prevName} ~ {result.jieqi.nextName}
-          </span>
-        ) : null}
-      </div>
-
+    <>
       <div className="pillars">
         {order.map((key) => {
           const pillar = result.pillars[key];
@@ -110,11 +100,11 @@ export default function PillarsCard({ engine, result }: Props) {
       </div>
 
       <p className="hint hint--order">
-        왼쪽부터 <b>시주 · 일주 · 월주 · 년주</b> 순서예요. 띠는 태어난 해의 지지(년주) 기준이라
-        띠별 운세와 같은 띠로 보여요.
+        왼쪽부터 <Term>시주</Term> · <Term>일주</Term> · <Term>월주</Term> · <Term>년주</Term>{" "}
+        순서예요. 띠는 태어난 해의 지지(년주) 기준이라 띠별 운세와 같은 띠로 보여요.
       </p>
 
       <p className="hint">{hintParts.join(" · ")}</p>
-    </article>
+    </>
   );
 }

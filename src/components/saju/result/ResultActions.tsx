@@ -5,15 +5,17 @@ import Link from "next/link";
 import DeleteSavedData from "@/components/auth/DeleteSavedData";
 import { RETENTION_EXPIRED_EVENT, useAuth } from "@/components/auth/useAuth";
 import { useMySaju } from "@/components/auth/useMySaju";
+import ShareMenu from "@/components/share/ShareMenu";
 import { useToast } from "@/components/ui/Toast";
 import { birthFromResult } from "@/lib/form";
 import { rememberPendingSaju, sameBirth } from "@/lib/my-saju";
-import { SHARE_OUTCOME_TEXT, shareAnywhere } from "@/lib/share";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
+import type { ShareImageData } from "@/lib/share-image";
 
 interface Props {
   engine: SajuEngine;
   result: SajuResult;
+  image: ShareImageData;
 }
 
 /** 로그인 화면으로 넘길 때 지금 주소를 그대로 돌려받기 위한 next */
@@ -26,16 +28,15 @@ function currentPath(): string {
  * 결과 화면 상단 액션.
  * - [내 사주에 저장]: 로그인 전이면 방금 본 사주를 기억해 두고 로그인으로 안내,
  *   로그인 후 돌아오면 그 사주가 계정에 자동 저장됩니다.
- * - [카톡으로 공유]: 스크롤 없이 바로 카카오톡 공유 (SDK 실패 시 웹 공유/링크 복사)
+ * - [공유하기]: 카톡·링크·이미지·글 복사를 한 메뉴로 (ShareMenu)
  */
-export default function ResultActions({ engine, result }: Props) {
+export default function ResultActions({ engine, result, image }: Props) {
   const { configured, loading, user } = useAuth();
   const { saju, save: saveToAccount } = useMySaju();
   const { show } = useToast();
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [promptOpen, setPromptOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     const onExpired = () => {
@@ -48,16 +49,6 @@ export default function ResultActions({ engine, result }: Props) {
   const birth = birthFromResult(result);
   const savedBefore = sameBirth(saju, birth);
   const saved = savedBefore || status === "saved";
-
-  const shareLink = () => `${window.location.origin}/saju`;
-
-  const scrollToShare = () => {
-    const target = document.getElementById("share-card");
-    if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "center" });
-      show("공유 버튼이 아래에 있어요");
-    }
-  };
 
   const save2 = async () => {
     setError(null);
@@ -94,21 +85,10 @@ export default function ResultActions({ engine, result }: Props) {
     show("내 사주로 저장했어요. 다음부터는 입력 없이 바로 보여 드릴게요.");
   };
 
-  const shareKakao = async () => {
-    if (sharing) return;
-    setSharing(true);
-    try {
-      const outcome = await shareAnywhere({
-        title: "달서당 — 만세력 사주 풀이",
-        description: "여덟 글자로 보는 내 사주와 오늘의 기운. 무료로 확인해 보세요.",
-        link: shareLink(),
-        buttonTitle: "내 사주도 보기",
-      });
-      show(SHARE_OUTCOME_TEXT[outcome]);
-    } finally {
-      setSharing(false);
-    }
-  };
+  const shareSummary = engine.summaryText(result);
+  const publicSummary = result.input.name
+    ? shareSummary.split(`${result.input.name} 님의 `).join("나의 ")
+    : shareSummary;
 
   const label =
     status === "saving"
@@ -128,22 +108,18 @@ export default function ResultActions({ engine, result }: Props) {
         >
           {label}
         </button>
-        <button
-          className="btn btn--line btn--sm"
-          type="button"
-          onClick={scrollToShare}
-        >
-          공유하기
-        </button>
-        <button
-          className="btn btn--kakao btn--sm"
-          type="button"
-          onClick={() => void shareKakao()}
-          disabled={sharing}
-        >
-          <span aria-hidden="true">💬</span>{" "}
-          {sharing ? "여는 중…" : "카톡으로 공유"}
-        </button>
+        <ShareMenu
+          title="달서당 — 만세력 사주 풀이"
+          description="여덟 글자로 보는 내 사주와 오늘의 기운. 무료로 확인해 보세요."
+          getUrl={() => `${window.location.origin}/saju`}
+          buttonTitle="내 사주도 보기"
+          summaryText={publicSummary}
+          image={image}
+          label="공유하기"
+          variant="primary"
+          onNote={(message) => show(message)}
+          className="share-menu--actions"
+        />
       </div>
 
       {error ? (

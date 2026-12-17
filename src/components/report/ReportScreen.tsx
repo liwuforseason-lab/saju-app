@@ -10,10 +10,17 @@ import BottomTabs from "@/components/kid/BottomTabs";
 import SiteFooter from "@/components/SiteFooter";
 import InputPrivacyNote from "@/components/site/InputPrivacyNote";
 import SiteHeader from "@/components/site/SiteHeader";
+import ShareMenu from "@/components/share/ShareMenu";
 import { PRODUCTS, productOf, reportPath, type ReportType } from "@/lib/products";
 import { buildReport, type ReportDoc } from "@/lib/reports";
 import { validateBirth, futureBirthMessage } from "@/lib/birth-validation";
-import { readGunghapForReport } from "@/lib/browser-session";
+import {
+  clearSajuInput,
+  isBirthComplete,
+  readGunghapForReport,
+  readSajuInput,
+  saveSajuInput,
+} from "@/lib/browser-session";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 
 interface Props {
@@ -103,21 +110,22 @@ export default function ReportScreen({ type }: Props) {
         return;
       }
     }
-    // 주소에 정보가 없으면 지난번에 넣은 생년월일을 그대로 씁니다(다시 열 때 편하게).
-    try {
-      const raw = window.localStorage.getItem("saju-report-form");
-      if (!raw) return;
-      const saved = JSON.parse(raw) as { name?: string; birth?: BirthValue };
-      if (saved?.birth) {
-        setBirth({ ...EMPTY_BIRTH, ...saved.birth });
-        setDraftRestored(true);
-      }
-      if (saved?.name) setName(saved.name);
-    } catch {
-      /* 저장된 값이 없으면 기본값을 씁니다. */
-    } finally {
-      setParamsReady(true);
+    // 주소에 정보가 없으면 이 탭에서 마지막으로 넣은 생년월일(/saju·/today·/board)을 그대로 씁니다.
+    const shared = readSajuInput();
+    if (shared && isBirthComplete(shared)) {
+      setName(shared.name);
+      setBirth({
+        gender: shared.gender,
+        calendar: shared.calendar,
+        leap: shared.leap,
+        year: shared.year,
+        month: shared.month,
+        day: shared.day,
+        timeIndex: shared.timeIndex,
+      });
+      setDraftRestored(true);
     }
+    setParamsReady(true);
   }, [search, type]);
 
   // 저장된 내 사주로 입력 칸 채우기 (주소로 온 사주·지난 입력이 없을 때만)
@@ -205,14 +213,8 @@ export default function ReportScreen({ type }: Props) {
 
       setResult(mine);
       setDoc(built);
-      try {
-        window.localStorage.setItem(
-          "saju-report-form",
-          JSON.stringify({ name: name.trim(), birth }),
-        );
-      } catch {
-        /* 저장소를 쓸 수 없으면 넘어갑니다. */
-      }
+      // 다른 사주 화면(/saju·/today·/board)과 같은 생년월일을 나눠 씁니다.
+      saveSajuInput({ name, ...birth });
       window.setTimeout(() => {
         topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 60);
@@ -235,22 +237,6 @@ export default function ReportScreen({ type }: Props) {
     autoRan.current = true;
     void compute();
   }, [compute, engine, paramsReady, search, type]);
-
-  const share = useCallback(async () => {
-    if (!doc) return;
-    // 기본 공유 문구에는 이름·생년월일을 넣지 않습니다.
-    const text = `${doc.headline}\n\n달서당에서 무료로 봤어요 🌙`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "달서당 — 만세력 사주 풀이", text });
-      } else {
-        await navigator.clipboard.writeText(text);
-        setMessage("결과 요약을 복사했어요.");
-      }
-    } catch {
-      /* 사용자가 공유를 취소한 경우는 조용히 넘어갑니다. */
-    }
-  }, [doc]);
 
   const sections = useMemo(
     () =>
@@ -317,16 +303,12 @@ export default function ReportScreen({ type }: Props) {
 
             {draftRestored ? (
               <p className="hint">
-                이 브라우저에 저장해 둔 지난 입력이에요.{" "}
+                이 탭에서 마지막으로 넣은 생년월일이에요.{" "}
                 <button
                   className="link"
                   type="button"
                   onClick={() => {
-                    try {
-                      window.localStorage.removeItem("saju-report-form");
-                    } catch {
-                      /* 저장소를 쓸 수 없으면 넘어갑니다. */
-                    }
+                    clearSajuInput();
                     setBirth({ ...EMPTY_BIRTH });
                     setName("");
                     setDraftRestored(false);
@@ -358,6 +340,7 @@ export default function ReportScreen({ type }: Props) {
                   value={partnerBirth}
                   onChange={(patch) => setPartnerBirth((prev) => ({ ...prev, ...patch }))}
                   idPrefix="partner"
+                  timeLabel="상대방 태어난 시간"
                 />
               </div>
             ) : null}
@@ -420,9 +403,32 @@ export default function ReportScreen({ type }: Props) {
               ))}
               <p className="report-closing">{doc.closing}</p>
               <div className="report-actions">
-                <button className="btn btn--soft btn--sm" type="button" onClick={() => void share()}>
-                  결과 공유
-                </button>
+                <ShareMenu
+                  title={`${product.title} — 달서당`}
+                  description={`${doc.headline}\n달서당에서 무료로 봐요 🌙`}
+                  getUrl={() => `${window.location.origin}${reportPath(type)}`}
+                  buttonTitle="내 풀이도 보기"
+                  summaryText={`${doc.headline}\n\n달서당에서 무료로 봤어요 🌙\n${doc.chips
+                    .slice(0, 3)
+                    .map((chip) => `${chip.label} ${chip.value}`)
+                    .join(" · ")}`}
+                  image={
+                    result
+                      ? {
+                          dayGanja: result.pillars.day.gan + result.pillars.day.zhi,
+                          dayHanja: result.dayGanHanja + result.dayZhiHanja,
+                          strongest: result.ohaeng.strongest,
+                          weakest: result.ohaeng.weakest,
+                          todayScore: result.today?.score ?? null,
+                          todayLabel: result.today?.band.label ?? "",
+                          todayGanja: result.today?.ganja ?? "",
+                        }
+                      : null
+                  }
+                  label="공유하기"
+                  variant="soft"
+                  onNote={(message) => setMessage(message)}
+                />
                 <Link className="btn btn--soft btn--sm" href="/my" prefetch={false}>
                   보관함에서 다시 보기
                 </Link>

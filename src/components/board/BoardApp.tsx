@@ -11,7 +11,7 @@ import { useMySaju } from "@/components/auth/useMySaju";
 import SiteFooter from "@/components/SiteFooter";
 import InputPrivacyNote from "@/components/site/InputPrivacyNote";
 import BrandMark from "@/components/site/BrandMark";
-import ShareActions from "@/components/share/ShareActions";
+import ShareMenu from "@/components/share/ShareMenu";
 import { ToastProvider, useToast } from "@/components/ui/Toast";
 import BirthFields, { EMPTY_BIRTH, type BirthValue } from "./BirthFields";
 import HubMap from "./HubMap";
@@ -34,7 +34,9 @@ import {
 import { formFromSearchParams } from "@/lib/form";
 import { validateBirth } from "@/lib/birth-validation";
 import {
+  isBirthComplete,
   readBoardBirth,
+  readSajuInput,
   saveBoardBirth,
   saveGunghapForReport,
 } from "@/lib/browser-session";
@@ -77,6 +79,8 @@ function BoardScreen() {
   const [setupName, setSetupName] = useState("");
   const [setupBirth, setSetupBirth] = useState<BirthValue>(EMPTY_BIRTH);
   const [setupError, setSetupError] = useState<string | null>(null);
+  /** 이 탭에서 마지막으로 넣은 생년월일로 채운 경우 */
+  const [filledFromRecent, setFilledFromRecent] = useState(false);
 
   // 로그인한 계정에 저장된 내 사주가 있으면 '내 사주부터' 칸을 채워 둡니다.
   const { saju: mySaju, loading: mySajuLoading } = useMySaju();
@@ -172,7 +176,24 @@ function BoardScreen() {
           // 주소에 생년월일이 없는 것이 기본입니다. 결과 화면에서 넘어올 때만
           // 이 탭의 브라우저 상태(sessionStorage)로 내 사주를 이어받습니다.
           const stored = readBoardBirth();
-          if (!stored) return;
+          if (!stored) {
+            // 이 탭에서 /today·/saju·/report 에 넣은 생년월일이 있으면 '내 사주부터' 칸에 채워 둡니다.
+            const shared = readSajuInput();
+            if (shared && isBirthComplete(shared)) {
+              setSetupName(shared.name);
+              setSetupBirth({
+                gender: shared.gender,
+                calendar: shared.calendar,
+                leap: shared.leap,
+                year: shared.year,
+                month: shared.month,
+                day: shared.day,
+                timeIndex: shared.timeIndex,
+              });
+              setFilledFromRecent(true);
+            }
+            return;
+          }
           try {
             const computed = mod.computeSaju(stored);
             if (!alive) return;
@@ -245,6 +266,7 @@ function BoardScreen() {
     // 주소·브라우저 상태로 들어온 사주가 있으면 그쪽이 우선입니다.
     if (search && formFromSearchParams(new URLSearchParams(search))) return;
     if (readBoardBirth()) return;
+    if (isBirthComplete(readSajuInput())) return;
     setSetupName(mySaju.name);
     setSetupBirth({
       gender: mySaju.gender,
@@ -895,6 +917,12 @@ function BoardScreen() {
 
             <BirthFields value={setupBirth} onChange={(patch) => setSetupBirth((prev) => ({ ...prev, ...patch }))} idPrefix="setup" />
 
+            {filledFromRecent ? (
+              <p className="hint hint--saved">
+                이 탭에서 최근에 넣은 생년월일로 채워 뒀어요. 그대로 보드를 열어도 돼요.
+              </p>
+            ) : null}
+
             {prefilledSetup.current && mySaju ? (
               <p className="hint hint--saved">
                 저장된 내 사주로 채워 뒀어요. 그대로 보드를 열어도 돼요.
@@ -953,15 +981,19 @@ function BoardScreen() {
               />
 
               {viewerIsOwner ? (
-                <ShareActions
+                <ShareMenu
                   title={displayTitle}
                   description={`${owner?.name || "내"} 님과 내 궁합, 몇 위인지 확인해 봐!`}
                   getUrl={ensureInviteUrl}
-                  kakaoLabel="카톡으로 궁합 초대"
-                  copyLabel="초대 링크 복사"
                   buttonTitle="내 궁합 순위 보기"
+                  summaryText={`${owner?.name || "내"} 님과 내 궁합 순위를 보고 있어요 💞\n달서당 궁합 줄세우기`}
+                  label="초대 링크 공유"
+                  variant="kakao"
+                  size="md"
+                  actions={["kakao", "link"]}
                   emptyNote="보드를 저장하면 카톡 초대 링크가 생겨요. 아래에서 로그인하고 저장해 주세요."
                   onNote={(message) => show(message)}
+                  className="share-menu--full"
                 />
               ) : (
                 <p className="board-saved-note">

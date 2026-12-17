@@ -62,13 +62,7 @@ export default function GunghapCard({ engine, result }: Props) {
   const me = result.input.name || "나";
 
   return (
-    <article className="card reveal" id="gunghapCard">
-      <div className="card__head">
-        <h3>
-          궁합 보기 <span className="card__small">宮合</span>
-        </h3>
-        <span className="card__sub">상대의 기운과 맞춰보기</span>
-      </div>
+    <>
       <p className="body">
         상대방의 생년월일을 넣으면 두 사람의 일간·일지가 어떻게 만나는지
         풀어드려요.
@@ -221,6 +215,6 @@ export default function GunghapCard({ engine, result }: Props) {
           );
         })()
       ) : null}
-    </article>
+    </>
   );
 }

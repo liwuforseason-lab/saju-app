@@ -2,6 +2,7 @@
 
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 import { useGrow } from "./useGrow";
+import Term from "./Term";
 
 interface Props {
   engine: SajuEngine;
@@ -39,16 +40,7 @@ export default function OhaengCard({ engine, result }: Props) {
   }
 
   return (
-    <article className="card reveal">
-      <div className="card__head">
-        <h3>
-          오행의 균형 <span className="card__small">五行</span>
-        </h3>
-        <span className="card__sub">
-          {o.total}글자 · 양 {o.yang} 음 {o.yin}
-        </span>
-      </div>
-
+    <>
       <div className="ohaeng">
         {engine.ELEMS.map((elem) => {
           const info = engine.ELEM_INFO[elem];
@@ -89,6 +81,6 @@ export default function OhaengCard({ engine, result }: Props) {
           개수는 항상 같은 비율로 보여 줍니다(소수 반올림으로 99.99%처럼 보일 수 있어요).
         </p>
       </div>
-    </article>
+    </>
   );
 }

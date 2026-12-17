@@ -28,16 +28,7 @@ export default function ItemsCard({ engine, result }: Props) {
     : `가장 약한 ${elem}(${info.hanja}) 기운과 어울리는 색·소재예요. ${info.keyword}의 질감을 일상에 더해 보세요.`;
 
   return (
-    <article className="card card--items reveal">
-      <div className="card__head">
-        <h3>
-          <span>
-            {elem}({info.hanja})
-          </span>{" "}
-          색·소재 참고 목록
-        </h3>
-        <span className="card__sub">부족한 기운 살펴보기</span>
-      </div>
+    <>
       <p className="body">{intro}</p>
 
       <p className="affiliate-note">
@@ -72,6 +63,6 @@ export default function ItemsCard({ engine, result }: Props) {
         추천 목록은 부족한 오행의 색·소재를 고르는 참고용이며, 어떤 상품을 보든 사주
         점수와 해설은 달라지지 않습니다. 링크는 쿠팡 검색 결과로 이동합니다.
       </p>
-    </article>
+    </>
   );
 }

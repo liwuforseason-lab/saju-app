@@ -5,12 +5,7 @@ import ScoreBasis from "./ScoreBasis";
 
 export default function YearsCard({ result }: { result: SajuResult }) {
   return (
-    <article className="card reveal">
-      <div className="card__head">
-        <h3>2026 · 2027년 흐름</h3>
-        <span className="card__sub">세운(歲運)</span>
-      </div>
-
+    <>
       <div className="year-list">
         {result.years.map((year) => (
           <div className="year" key={year.year}>
@@ -32,6 +27,6 @@ export default function YearsCard({ result }: { result: SajuResult }) {
           </div>
         ))}
       </div>
-    </article>
+    </>
   );
 }

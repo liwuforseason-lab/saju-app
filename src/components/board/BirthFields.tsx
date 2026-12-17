@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { TIME_OPTIONS } from "@/lib/saju/time-options";
+import BirthTimeInput from "@/components/birth/BirthTimeInput";
 import { YEAR_MIN } from "@/lib/form";
 import { seoulToday } from "@/lib/seoul-date";
 import { daysInSolarMonth } from "@/lib/birth-validation";
@@ -26,10 +26,12 @@ interface Props {
   value: BirthValue;
   onChange: (patch: Partial<BirthValue>) => void;
   idPrefix?: string;
+  /** 시간 입력 칸 이름 (예: '상대방 태어난 시간') */
+  timeLabel?: string;
 }
 
-/** 닉네임을 제외한 생년월일 입력 (보드의 '나' 설정과 참여자 추가에 공용) */
-export default function BirthFields({ value, onChange, idPrefix = "bf" }: Props) {
+/** 닉네임을 제외한 생년월일 입력 (보드의 '나' 설정·참여자 추가·오늘의 운세·리포트 공용) */
+export default function BirthFields({ value, onChange, idPrefix = "bf", timeLabel }: Props) {
   const lunar = value.calendar === "lunar";
   const maxDay = !value.year || !value.month
     ? 31
@@ -172,25 +174,12 @@ export default function BirthFields({ value, onChange, idPrefix = "bf" }: Props)
       </div>
 
       <div className="field field--tight">
-        <span className="field__label">
-          태어난 시간 <span className="field__opt">모르면 그대로</span>
-        </span>
-        <div className="select-wrap select-wrap--full">
-          <select
-            className="select"
-            aria-label="태어난 시간"
-            id={`${idPrefix}-time`}
-            value={value.timeIndex}
-            onChange={(event) => onChange({ timeIndex: Number(event.target.value) })}
-          >
-            <option value={-1}>모름 (시주 없이 계산)</option>
-            {TIME_OPTIONS.map((option) => (
-              <option key={option.index} value={option.index}>
-                {option.label} · {option.range}
-              </option>
-            ))}
-          </select>
-        </div>
+        <BirthTimeInput
+          value={value.timeIndex}
+          onChange={(timeIndex) => onChange({ timeIndex })}
+          idPrefix={`${idPrefix}-time`}
+          label={timeLabel ?? "태어난 시간"}
+        />
       </div>
     </div>
   );

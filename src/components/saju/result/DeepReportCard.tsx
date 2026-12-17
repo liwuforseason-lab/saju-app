@@ -15,13 +15,7 @@ export default function DeepReportCard({ engine, result }: Props) {
   const doc = useMemo(() => buildSajuReport(engine, result), [engine, result]);
 
   return (
-    <article className="deep-card reveal">
-      <div className="deep-card__head">
-        <span className="deep-card__badge">전체 해설 · 무료</span>
-        <h3>{doc.title}</h3>
-        <p className="deep-card__sub">{doc.subtitle}</p>
-      </div>
-
+    <>
       <p className="deep-card__headline">{doc.headline}</p>
       <div className="report-chips">
         {doc.chips.map((chip) => (
@@ -63,6 +57,6 @@ export default function DeepReportCard({ engine, result }: Props) {
           보관함에서 다시 보기
         </Link>
       </div>
-    </article>
+    </>
   );
 }

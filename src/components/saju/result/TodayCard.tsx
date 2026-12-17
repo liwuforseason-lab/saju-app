@@ -7,14 +7,7 @@ export default function TodayCard({ result }: { result: SajuResult }) {
   const today = result.today;
 
   return (
-    <article className="card card--today reveal">
-      <div className="card__head">
-        <h3>오늘의 운세</h3>
-        <span className="card__sub">
-          {today ? `${today.date} · ${today.ganjaHanja}일` : "계산 불가"}
-        </span>
-      </div>
-
+    <>
       {today ? (
         <>
           <div className="today">
@@ -60,6 +53,6 @@ export default function TodayCard({ result }: { result: SajuResult }) {
           오늘의 일진을 계산하지 못했어요. 잠시 후 다시 확인해 주세요.
         </p>
       )}
-    </article>
+    </>
   );
 }

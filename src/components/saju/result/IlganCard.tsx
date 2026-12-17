@@ -13,7 +13,7 @@ export default function IlganCard({ engine, result }: Props) {
   const elementInfo = engine.ELEM_INFO[element];
 
   return (
-    <article className="card card--ilgan reveal">
+    <>
       <div className="ilgan-hero">
         <span className="ilgan-emoji" aria-hidden="true">
           {info.emoji}
@@ -23,8 +23,6 @@ export default function IlganCard({ engine, result }: Props) {
             나를 대표하는 기운 · {result.dayGan}일간({result.dayGanHanja}) ·{" "}
             {elementInfo.keyword}
           </p>
-          <h3>{info.title}</h3>
-          <p className="ilgan-oneline">{info.oneLine}</p>
         </div>
       </div>
 
@@ -55,6 +53,6 @@ export default function IlganCard({ engine, result }: Props) {
           </ul>
         </div>
       </div>
-    </article>
+    </>
   );
 }

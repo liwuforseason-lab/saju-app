@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import InputPrivacyNote from "@/components/site/InputPrivacyNote";
-import { TIME_OPTIONS } from "@/lib/saju/time-options";
+import BirthTimeInput from "@/components/birth/BirthTimeInput";
 import { YEAR_MIN, type FormState } from "@/lib/form";
 import { seoulToday } from "@/lib/seoul-date";
 import { daysInSolarMonth } from "@/lib/birth-validation";
@@ -259,36 +259,12 @@ export default function FormScreen({
           </p>
         </div>
 
-        <div className="field">
-          <span className="field__label">
-            태어난 시간 <span className="field__opt">모르면 ‘모름’</span>
-          </span>
-          <div className="time-grid" id="timeGrid" role="group" aria-label="태어난 시간">
-            {TIME_OPTIONS.map((option) => {
-              const active = form.timeIndex === option.index;
-              return (
-                <button
-                  key={option.index}
-                  type="button"
-                  className={`time-chip${active ? " is-active" : ""}`}
-                  aria-pressed={active}
-                  onClick={() => onChange({ timeIndex: option.index })}
-                >
-                  {option.label}
-                  <small>{option.range}</small>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              className={`time-chip time-chip--unknown${form.timeIndex === -1 ? " is-active" : ""}`}
-              aria-pressed={form.timeIndex === -1}
-              onClick={() => onChange({ timeIndex: -1 })}
-            >
-              모름
-              <small>시주 없이 풀이</small>
-            </button>
-          </div>
+        <div className="field field--tight">
+          <BirthTimeInput
+            value={form.timeIndex}
+            onChange={(timeIndex) => onChange({ timeIndex })}
+            idPrefix="saju"
+          />
         </div>
 
         <button

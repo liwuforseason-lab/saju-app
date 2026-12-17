@@ -9,10 +9,11 @@ import BottomTabs from "@/components/kid/BottomTabs";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
 import InputPrivacyNote from "@/components/site/InputPrivacyNote";
-import ShareActions from "@/components/share/ShareActions";
+import ShareMenu from "@/components/share/ShareMenu";
 import { PRODUCTS, dayKey, reportPath } from "@/lib/products";
 import { seoulToday } from "@/lib/seoul-date";
 import { validateBirth } from "@/lib/birth-validation";
+import { isBirthComplete, readSajuInput, saveSajuInput } from "@/lib/browser-session";
 import type { SajuEngine, SajuResult } from "@/lib/saju/types";
 
 const BAND_TIP: Record<string, string[]> = {
@@ -46,13 +47,30 @@ export default function TodayScreen() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
-  // 로그인한 계정에 저장된 내 사주가 있으면 생년월일을 미리 채워 둡니다.
+  // 로그인한 계정에 저장된 내 사주·이 탭에서 마지막으로 넣은 생년월일로 생년월일을 미리 채워 둡니다.
   const { saju: mySaju, loading: mySajuLoading } = useMySaju();
   const prefilled = useRef(false);
-  const [filledFromSaved, setFilledFromSaved] = useState(false);
+  const [filledFrom, setFilledFrom] = useState<"saved" | "recent" | null>(null);
 
   useEffect(() => {
-    if (prefilled.current || mySajuLoading) return;
+    if (prefilled.current) return;
+    const shared = readSajuInput();
+    if (shared && isBirthComplete(shared)) {
+      prefilled.current = true;
+      setName(shared.name);
+      setBirth({
+        gender: shared.gender,
+        calendar: shared.calendar,
+        leap: shared.leap,
+        year: shared.year,
+        month: shared.month,
+        day: shared.day,
+        timeIndex: shared.timeIndex,
+      });
+      setFilledFrom("recent");
+      return;
+    }
+    if (mySajuLoading) return;
     prefilled.current = true;
     if (!mySaju) return;
     setName(mySaju.name);
@@ -65,7 +83,7 @@ export default function TodayScreen() {
       day: mySaju.day,
       timeIndex: mySaju.timeIndex,
     });
-    setFilledFromSaved(true);
+    setFilledFrom("saved");
   }, [mySaju, mySajuLoading]);
 
   useEffect(() => {
@@ -100,6 +118,8 @@ export default function TodayScreen() {
       });
       if (!computed.today) throw new Error("오늘의 일진을 계산하지 못했어요.");
       setResult(computed);
+      // 다른 사주 화면(/saju·/board·/report)도 같은 생년월일을 이어서 씁니다.
+      saveSajuInput({ name, ...birth });
 
       const key = `saju-today:${dayKey()}:${birth.year}${pad2(birth.month)}${pad2(birth.day)}`;
       try {
@@ -158,10 +178,11 @@ export default function TodayScreen() {
               idPrefix="today"
             />
             <InputPrivacyNote />
-            {filledFromSaved ? (
+            {filledFrom ? (
               <p className="hint hint--saved">
-                저장된 내 사주로 채워 뒀어요. 그대로 눌러도 되고, 다른 사람 사주를 볼 땐
-                고쳐서 눌러 주세요.
+                {filledFrom === "recent"
+                  ? "이 탭에서 최근에 넣은 생년월일로 채워 뒀어요. 그대로 눌러도 되고, 다른 사람 사주를 볼 땐 고쳐서 눌러 주세요."
+                  : "저장된 내 사주로 채워 뒀어요. 그대로 눌러도 되고, 다른 사람 사주를 볼 땐 고쳐서 눌러 주세요."}
               </p>
             ) : null}
             {error ? (
@@ -217,13 +238,25 @@ export default function TodayScreen() {
               </div>
               <p className="today-tip">💡 {tip}</p>
               {note ? <p className="hint">{note}</p> : null}
-              <ShareActions
+              <ShareMenu
                 title={`오늘의 운세 ${today?.score ?? ""}점 — 달서당`}
                 description={`오늘의 일진 ${today?.ganja ?? ""} · ${today?.band.label ?? ""}. 달서당에서 내 오늘 운세를 확인해 보세요.`}
                 getUrl={() => `${window.location.origin}/today`}
-                kakaoLabel="카톡으로 오늘 운세 공유"
-                copyLabel="서비스 링크 복사"
                 buttonTitle="내 오늘 운세 보기"
+                summaryText={`오늘의 운세 ${today?.score ?? ""}점 (${today?.band.label ?? ""})\n오늘의 일진 ${today?.ganja ?? ""} · ${today?.sipsin ?? ""}\n행운의 색 ${today?.lucky.color.name ?? ""} · 숫자 ${today?.lucky.number ?? ""}\n\n달서당에서 무료로 봤어요 🌙`}
+                image={
+                  result && engine
+                    ? {
+                        dayGanja: result.pillars.day.gan + result.pillars.day.zhi,
+                        dayHanja: result.dayGanHanja + result.dayZhiHanja,
+                        strongest: result.ohaeng.strongest,
+                        weakest: result.ohaeng.weakest,
+                        todayScore: today?.score ?? null,
+                        todayLabel: today?.band.label ?? "",
+                        todayGanja: today?.ganja ?? "",
+                      }
+                    : null
+                }
               />
               <div className="report-actions" style={{ marginTop: 12 }}>
                 <button
@@ -236,7 +269,7 @@ export default function TodayScreen() {
                 >
                   다시 입력하기
                 </button>
-                <Link className="btn btn--soft btn--sm" href="/saju" prefetch={false}>
+                <Link className="btn btn--soft btn--sm" href="/saju?start=run" prefetch={false}>
                   내 사주 전체 보기
                 </Link>
               </div>

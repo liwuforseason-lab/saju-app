@@ -39,14 +39,7 @@ export default function FirstReadingCard({ engine, result }: Props) {
   );
 
   return (
-    <article className="card card--reading reveal" id="first-reading">
-      <div className="card__head">
-        <h3>
-          내 사주 한 줄 요약 <span className="card__small">요약</span>
-        </h3>
-        <span className="card__sub">계산값으로 읽은 근거</span>
-      </div>
-
+    <>
       <p className="reading-headline">{reading.headline}</p>
       <p className="reading-lead">{reading.lead}</p>
 
@@ -83,6 +76,6 @@ export default function FirstReadingCard({ engine, result }: Props) {
           ))}
         </ul>
       </details>
-    </article>
+    </>
   );
 }
