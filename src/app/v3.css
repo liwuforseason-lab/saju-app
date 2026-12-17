@@ -453,3 +453,7 @@
 
 /* 하단 탭(고정)에 마지막 카드가 가리지 않도록 */
 .app--v3 { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+@media (min-width: 720px) {
+  /* 넓은 화면에서는 하단 탭이 숨겨지므로(dalbit.css) 여백을 줄입니다. */
+  .app--v3 { padding-bottom: 48px; }
+}
