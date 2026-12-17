@@ -24,7 +24,7 @@ export default function TodayCard({ result }: { result: SajuResult }) {
                 오늘의 일진 {today.ganja}({today.ganjaHanja}) · {today.sipsin}
               </p>
               <p>
-                {today.text} {today.zhiText}
+                {today.text} {today.summary ? null : today.zhiText}
               </p>
             </div>
           </div>

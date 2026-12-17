@@ -501,13 +501,16 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
     return { raw: gz, ganIdx: gi, zhiIdx: zi, gan: GAN[gi], zhi: ZHI[zi] };
   }
 
-  /** 내 일주와 그 날짜 지지의 관계를 한 문장으로 */
-  function dayRelationSentence(ctx, rel, zhi) {
-    if (rel.type === 'yukhap') return '내 일주 ' + ctx.dayZhi + '와 오늘 ' + zhi + '가 육합으로 묶여 사람과의 흐름이 특히 부드러워요.';
-    if (rel.type === 'samhap') return '내 일주 ' + ctx.dayZhi + '와 오늘 ' + zhi + '가 삼합으로 모여 함께하는 일에 힘이 붙어요.';
-    if (rel.type === 'chung') return '다만 내 일주 ' + ctx.dayZhi + '와 오늘 ' + zhi + '가 충으로 부딪혀 감정 기복과 돌발 변수를 조심해야 해요.';
-    if (rel.type === 'wonjin') return '다만 내 일주 ' + ctx.dayZhi + '와 오늘 ' + zhi + '가 원진이라 이유 없이 서운해지기 쉬워요.';
-    if (rel.type === 'same') return '내 일주와 같은 ' + zhi + '의 날이라 취향과 리듬이 닮은 하루예요.';
+  /** 내 일주와 그 날짜 지지의 관계를 한 문장으로 (받침에 맞춰 조사를 고릅니다) */
+  function dayRelationSentence(ctx, rel, zhi, zhiHanja) {
+    var mine = ctx.dayZhi + '(' + ZHI_HANJA[ctx.dayZhiIdx] + ')' + josa(ctx.dayZhi, '과', '와');
+    var todayPlain = zhi + '(' + (zhiHanja || '') + ')';
+    var today = todayPlain + josa(zhi, '이', '가');
+    if (rel.type === 'yukhap') return '내 일주 지지 ' + mine + ' 오늘 ' + today + ' 육합으로 묶여 사람과의 흐름이 특히 부드러워요.';
+    if (rel.type === 'samhap') return '내 일주 지지 ' + mine + ' 오늘 ' + today + ' 삼합으로 모여 함께하는 일에 힘이 붙어요.';
+    if (rel.type === 'chung') return '다만 내 일주 지지 ' + mine + ' 오늘 ' + today + ' 충으로 부딪혀 감정 기복과 돌발 변수를 조심해야 해요.';
+    if (rel.type === 'wonjin') return '다만 내 일주 지지 ' + mine + ' 오늘 ' + today + ' 원진이라 이유 없이 서운해지기 쉬워요.';
+    if (rel.type === 'same') return '내 일주와 같은 ' + todayPlain + '의 날이라 취향과 리듬이 닮은 하루예요.';
     return '내 일주와 부딪히는 기운 없이 담백하게 흐르는 날이에요.';
   }
 
@@ -571,7 +574,7 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
     var extras = luckyExtras(luckyElem, rng, LUCKY_ITEMS);
     var summary = {
       headline: headlineText(tSs, tBand.tone),
-      flow: flowText(tSs, tBand.tone, dayRelationSentence(ctx, tRel, dz.zhi), rng),
+      flow: flowText(tSs, tBand.tone, dayRelationSentence(ctx, tRel, dz.zhi, ZHI_HANJA[dz.zhiIdx]), rng),
       good: goodList(tSs, tBand.tone, rng),
       avoid: avoidList(tSs, tBand.tone, rng)
     };
