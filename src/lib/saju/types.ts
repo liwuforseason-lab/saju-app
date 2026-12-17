@@ -18,6 +18,17 @@ export interface SajuInput {
   day: number;
   /** 0~11 = 자시~해시, -1 = 모름 */
   timeIndex: number;
+  /**
+   * 운세를 볼 날짜. 생년월일이 아니라 '일진을 계산할 날짜'입니다.
+   * 없으면 한국 시간 기준 오늘로 계산합니다(1차와 같은 결과).
+   */
+  targetDate?: FortuneDate;
+}
+
+export interface FortuneDate {
+  year: number;
+  month: number;
+  day: number;
 }
 
 export interface Band {
@@ -120,19 +131,76 @@ export interface YearFortune {
 
 export interface TodayFortune {
   date: string;
+  /** "2026-12-18" — 날짜를 키로 쓸 때 */
+  dateKey?: string;
+  year?: number;
+  month?: number;
+  day?: number;
   ganja: string;
   ganjaHanja: string;
   sipsin: string;
+  /** 오늘 일진 십성의 묶음 — 비겁 · 식상 · 재성 · 관성 · 인성 */
+  group?: string;
   score: number;
   band: Band;
   text: string;
   zhiText: string;
   breakdown?: ScoreBreakdown;
+  /** 종합운 강화 — 핵심 한 줄 · 전체 흐름 · 하면 좋은 일 · 주의할 일 */
+  summary?: {
+    headline: string;
+    flow: string;
+    good: string[];
+    avoid: string[];
+  };
+  /** 6대 분야별 운세 */
+  fields?: DailyField[];
   lucky: {
     color: { name: string; hex: string };
     number: number;
     hour: string;
+    /** 행운의 색·숫자·시간이 기준으로 삼은 오행 */
+    element?: Element;
+    /** 행운의 방향 */
+    direction?: string;
+    /** 행운의 음식 */
+    food?: string;
+    /** 행운의 아이템 (색·소재 개운템 중 하나) */
+    item?: LuckyItem | null;
   };
+}
+
+/** 6대 분야 하나의 운세 */
+export interface DailyField {
+  key: "money" | "love" | "work" | "people" | "health" | "study";
+  label: string;
+  emoji: string;
+  score: number;
+  band: Band;
+  /** 구체적인 해설 */
+  summary: string;
+  /** 좋은 흐름 */
+  good: string;
+  /** 주의할 부분 */
+  caution: string;
+  /** 실생활에서 활용할 조언 */
+  advice: string;
+  breakdown?: ScoreBreakdown;
+}
+
+/** 이번 주·이번 달 달력에 쓰는 하루 요약 */
+export interface DaySummary {
+  dateKey: string;
+  year: number;
+  month: number;
+  day: number;
+  date: string;
+  ganja: string;
+  ganjaHanja: string;
+  sipsin: string;
+  score: number;
+  band: Band;
+  headline: string;
 }
 
 export interface Jieqi {
@@ -188,6 +256,18 @@ export interface SajuResult {
   boundaryDay: boolean;
 }
 
+/** 이번 주 7일·이번 달 달력의 점수 요약 */
+export interface SeriesSummary {
+  days: DaySummary[];
+  average: number;
+  best: DaySummary | null;
+  worst: DaySummary | null;
+  upCount: number;
+  midCount: number;
+  downCount: number;
+  text: string;
+}
+
 export interface Compatibility {
   score: number;
   label: string;
@@ -231,6 +311,10 @@ export interface SajuEngine {
   COUPANG_PARTNER_ID: string;
   COUPANG_LINK_MAP: Record<string, string>;
   computeSaju(input: SajuInput): SajuResult;
+  /** 지정한 날짜(일진)의 운세 — 같은 사주·같은 날짜면 항상 같은 결과 */
+  dayFortune(input: SajuInput, date: FortuneDate): TodayFortune;
+  /** 여러 날짜의 요약(이번 주·이번 달 달력) */
+  daySeries(input: SajuInput, dates: FortuneDate[]): DaySummary[];
   /** 한국 시간(Asia/Seoul) 기준 오늘 연·월·일 */
   seoulYmd(base?: Date): { year: number; month: number; day: number };
   compatibility(a: SajuResult, b: SajuResult): Compatibility;

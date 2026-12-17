@@ -13,6 +13,18 @@
  */
 import LunarLib from './lunar.js';
 import KoreanLunarCalendar from './korean-lunar-calendar.min.js';
+import {
+  FIELD_META,
+  SIPSIN_FIELD_POINTS,
+  fieldNatalParts,
+  fieldText,
+  fieldTone,
+  headlineText,
+  flowText,
+  goodList,
+  avoidList,
+  luckyExtras
+} from './daily-content.js';
 
 /*
  * 만세력 라이브러리(lunar.js, korean-lunar-calendar)를 이 엔진 전용 스코프에만
@@ -451,6 +463,207 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
     return d >= 1 && d <= dim;
   }
 
+  /** 오늘 운세 점수의 기운의 결 */
+  function band(s) {
+    if (s >= 85) return { label: '매우 좋음', tone: 'up' };
+    if (s >= 70) return { label: '좋음', tone: 'up' };
+    if (s >= 55) return { label: '무난함', tone: 'mid' };
+    return { label: '신경 쓸 때', tone: 'down' };
+  }
+
+  /* ================================================================
+   * 5-b. 날짜 지정 운세 (지시서 4장·5장)
+   * ----------------------------------------------------------------
+   * targetDate 를 넘기면 그 날짜의 일진으로 계산합니다.
+   * 넘기지 않으면 지금까지와 똑같이 '한국 시간 오늘'입니다(1차 결과 100% 동일).
+   * 같은 사주 + 같은 날짜는 언제 조회해도 같은 점수·문장이 나옵니다.
+   * ================================================================ */
+
+  /** {year, month, day} 를 검증해 정리합니다. */
+  function normalizeYmd(ymd) {
+    var y = Number(ymd && ymd.year);
+    var m = Number(ymd && ymd.month);
+    var d = Number(ymd && ymd.day);
+    if (!(y >= 1900 && y <= 2035) || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) {
+      throw new Error('1900년부터 2035년 사이 날짜만 볼 수 있어요.');
+    }
+    var dim = new Date(y, m, 0).getDate();
+    if (d > dim) throw new Error('달력에 없는 날짜예요. 날짜를 다시 확인해 주세요.');
+    return { year: y, month: m, day: d };
+  }
+
+  /** 그 날짜의 일진(60갑자) */
+  function dayGanZhiOf(ymd) {
+    var solar = global.Solar.fromYmd(ymd.year, ymd.month, ymd.day);
+    var gz = solar.getLunar().getDayInGanZhi();
+    var gi = ganIndex(gz.charAt(0));
+    var zi = zhiIndex(gz.charAt(1));
+    return { raw: gz, ganIdx: gi, zhiIdx: zi, gan: GAN[gi], zhi: ZHI[zi] };
+  }
+
+  /** 내 일주와 그 날짜 지지의 관계를 한 문장으로 */
+  function dayRelationSentence(ctx, rel, zhi) {
+    if (rel.type === 'yukhap') return '내 일주 ' + ctx.dayZhi + '와 오늘 ' + zhi + '가 육합으로 묶여 사람과의 흐름이 특히 부드러워요.';
+    if (rel.type === 'samhap') return '내 일주 ' + ctx.dayZhi + '와 오늘 ' + zhi + '가 삼합으로 모여 함께하는 일에 힘이 붙어요.';
+    if (rel.type === 'chung') return '다만 내 일주 ' + ctx.dayZhi + '와 오늘 ' + zhi + '가 충으로 부딪혀 감정 기복과 돌발 변수를 조심해야 해요.';
+    if (rel.type === 'wonjin') return '다만 내 일주 ' + ctx.dayZhi + '와 오늘 ' + zhi + '가 원진이라 이유 없이 서운해지기 쉬워요.';
+    if (rel.type === 'same') return '내 일주와 같은 ' + zhi + '의 날이라 취향과 리듬이 닮은 하루예요.';
+    return '내 일주와 부딪히는 기운 없이 담백하게 흐르는 날이에요.';
+  }
+
+  /** 6대 분야 점수와 해설 */
+  function buildDayFields(ctx, todaySipsin, rng) {
+    var group = SIPSIN_GROUP[todaySipsin];
+    return FIELD_META.map(function (meta) {
+      var jitter = Math.round((rng() - 0.5) * 16);
+      var parts = fieldNatalParts(meta.key, ctx).concat([
+        {
+          label: '오늘 일진 ' + todaySipsin,
+          points: SIPSIN_FIELD_POINTS[meta.key][todaySipsin] || 0,
+          detail: '오늘 일진의 십성(' + todaySipsin + ')이 ' + meta.label + '에 주는 기운'
+        },
+        {
+          label: '날짜 고정 보정',
+          points: jitter,
+          detail: '내 입력값과 이 날짜의 일진으로 한 번 정해지는 값(±8)'
+        }
+      ]);
+      var breakdown = makeBreakdown(55, parts, 32, 98);
+      var score = breakdown.total;
+      var tone = fieldTone(score);
+      var text = fieldText(meta.key, tone.tone, group, rng);
+      return {
+        key: meta.key,
+        label: meta.label,
+        emoji: meta.emoji,
+        score: score,
+        band: tone,
+        summary: text.summary,
+        good: text.good,
+        caution: text.caution,
+        advice: text.advice,
+        breakdown: breakdown
+      };
+    });
+  }
+
+  /** 한 날짜의 운세 한 벌 (종합·6대 분야·행운 6종·하면 좋은 일·주의할 일) */
+  function buildDayFortune(ctx, ymd) {
+    var dz = dayGanZhiOf(ymd);
+    var tSs = sipsinOf(ctx.dayGanIdx, dz.ganIdx);
+    var group = SIPSIN_GROUP[tSs];
+    var tRel = zhiRelation(ctx.dayZhi, dz.zhi);
+    var tBase = SIPSIN_TODAY[tSs].score; // 1~6
+    var tJitter = Math.round((mulberry32(hashSeed(ctx.seedStr + dz.raw))() - 0.5) * 8);
+    var todayBreakdown = makeBreakdown(45, [
+      { label: '오늘 십성 ' + tSs + ' ' + tBase + '단계 × 8', points: tBase * 8, detail: SIPSIN_TODAY[tSs].text },
+      { label: '일지 ' + ctx.dayZhi + ' ↔ 오늘 ' + dz.zhi + ' ' + tRel.text.split(' — ')[0], points: tRel.score, detail: tRel.text },
+      { label: '날짜 고정 보정', points: tJitter, detail: '내 입력값과 오늘 일진으로 정해지는 값(±4)' }
+    ], 30, 98);
+    var tScore = todayBreakdown.total;
+    var tBand = band(tScore);
+    var luckyElem = ELEMS[(ELEMS.indexOf(GAN_ELEM[ctx.dayGanIdx]) + 1) % 5];
+    var dateKey = ymd.year + '-' + pad2(ymd.month) + '-' + pad2(ymd.day);
+
+    // 문장은 이 날짜 전용 시드로만 고릅니다 — 같은 날짜·같은 사주면 항상 같은 문장입니다.
+    var rng = mulberry32(hashSeed(ctx.seedStr + '|' + dateKey + '|content'));
+    var fields = buildDayFields(ctx, tSs, rng);
+    var extras = luckyExtras(luckyElem, rng, LUCKY_ITEMS);
+    var summary = {
+      headline: headlineText(tSs, tBand.tone),
+      flow: flowText(tSs, tBand.tone, dayRelationSentence(ctx, tRel, dz.zhi), rng),
+      good: goodList(tSs, tBand.tone, rng),
+      avoid: avoidList(tSs, tBand.tone, rng)
+    };
+
+    return {
+      date: ymd.year + '.' + pad2(ymd.month) + '.' + pad2(ymd.day),
+      dateKey: dateKey,
+      year: ymd.year, month: ymd.month, day: ymd.day,
+      ganja: GAN[dz.ganIdx] + dz.zhi,
+      ganjaHanja: GAN_HANJA[dz.ganIdx] + ZHI_HANJA[dz.zhiIdx],
+      sipsin: tSs,
+      group: group,
+      score: tScore,
+      band: tBand,
+      text: SIPSIN_TODAY[tSs].text,
+      breakdown: todayBreakdown,
+      zhiText: (tRel.type === 'chung' || tRel.type === 'wonjin')
+        ? '다만 오늘은 일지와 ' + tRel.text.split(' — ')[0] + ' 관계라 감정 기복을 조심하세요.'
+        : (tRel.type === 'yukhap' || tRel.type === 'samhap')
+          ? '일지와 ' + tRel.text.split(' — ')[0] + ' 관계라 사람과의 흐름이 좋아요.'
+          : '일지와 부딪히는 기운 없이 무난하게 흘러가요.',
+      summary: summary,
+      fields: fields,
+      lucky: {
+        element: luckyElem,
+        color: LUCKY_COLOR[luckyElem],
+        number: (dz.ganIdx + dz.zhiIdx + ctx.dayGanIdx) % 9 + 1,
+        hour: ZHI[((ctx.dayZhiIdx + 6) % 12)] + '시',
+        direction: extras.direction,
+        food: extras.food,
+        item: extras.item
+      }
+    };
+  }
+
+  /* 같은 사주를 여러 날짜(이번 주·이번 달)로 계산할 때 만세력 계산을 되풀이하지 않도록
+   * 사주 기반값만 작게 캐시합니다. (브라우저 안에서만 쓰이는 계산 결과입니다) */
+  var DAY_CTX_CACHE = {};
+  var DAY_CTX_KEYS = [];
+
+  function dayContextKey(input) {
+    return [input.year, input.month, input.day, input.calendar || 'solar',
+      input.leap ? 1 : 0, typeof input.timeIndex === 'number' ? input.timeIndex : -1,
+      input.gender || 'n'].join('|');
+  }
+
+  function rememberDayContext(input, ctx) {
+    var key = dayContextKey(input);
+    if (!DAY_CTX_CACHE[key]) DAY_CTX_KEYS.push(key);
+    DAY_CTX_CACHE[key] = ctx;
+    while (DAY_CTX_KEYS.length > 24) {
+      var old = DAY_CTX_KEYS.shift();
+      delete DAY_CTX_CACHE[old];
+    }
+  }
+
+  function dayContextOf(input) {
+    var key = dayContextKey(input);
+    var ctx = DAY_CTX_CACHE[key];
+    if (!ctx) {
+      computeSaju(input); // 캐시를 채웁니다
+      ctx = DAY_CTX_CACHE[key];
+    }
+    if (!ctx) throw new Error('사주를 먼저 계산하지 못했어요. 생년월일을 다시 확인해 주세요.');
+    return ctx;
+  }
+
+  /** 지정 날짜의 운세 한 벌 */
+  function dayFortune(input, ymd) {
+    return buildDayFortune(dayContextOf(input), normalizeYmd(ymd));
+  }
+
+  /** 여러 날짜의 요약(이번 주 7일·이번 달 달력) — 점수 추이를 그리는 데 씁니다. */
+  function daySeries(input, dates) {
+    var ctx = dayContextOf(input);
+    return (dates || []).map(function (date) {
+      var ymd = normalizeYmd(date);
+      var day = buildDayFortune(ctx, ymd);
+      return {
+        dateKey: day.dateKey,
+        year: day.year, month: day.month, day: day.day,
+        date: day.date,
+        ganja: day.ganja,
+        ganjaHanja: day.ganjaHanja,
+        sipsin: day.sipsin,
+        score: day.score,
+        band: day.band,
+        headline: day.summary.headline
+      };
+    });
+  }
+
   function computeSaju(input) {
     if (!global.Solar || !global.KoreanLunarCalendar) {
       throw new Error('만세력 라이브러리를 불러오지 못했어요. 잠시 후 새로고침해 주세요.');
@@ -653,13 +866,6 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
     var workBreakdown = makeBreakdown(54, workParts, 38, 97);
     var workScore = workBreakdown.total;
 
-    function band(s) {
-      if (s >= 85) return { label: '매우 좋음', tone: 'up' };
-      if (s >= 70) return { label: '좋음', tone: 'up' };
-      if (s >= 55) return { label: '무난함', tone: 'mid' };
-      return { label: '신경 쓸 때', tone: 'down' };
-    }
-
     // ---- 세운 (2026 병오, 2027 정미)
     var YEAR_NOTE = {
       2026: '병오년은 말의 해로 움직임이 빠르고 사람과 돈이 크게 오가는 해예요.',
@@ -699,46 +905,25 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
       };
     });
 
-    // ---- 오늘의 운세 (한국 시간 기준)
+    // ---- 날짜별 운세 (기본은 '한국 시간 오늘', targetDate 를 넘기면 그 날짜)
+    var dayCtx = {
+      seedStr: seedStr,
+      dayGanIdx: dayGanIdx,
+      dayZhi: dayZhi,
+      dayZhiIdx: dayZhiIdx,
+      groupCounts: groupCounts,
+      strength: strength,
+      strongest: strongest,
+      weakest: weakest,
+      missing: missing,
+      gender: input.gender,
+      hasTime: hasTime
+    };
+    rememberDayContext(input, dayCtx);
+
     var today = null;
     try {
-      var todayYmd = seoulYmd();
-      var tSolar = global.Solar.fromYmd(todayYmd.year, todayYmd.month, todayYmd.day);
-      var tLunar = tSolar.getLunar();
-      var tGz = tLunar.getDayInGanZhi();
-      var tGanIdx = ganIndex(tGz.charAt(0));
-      var tZhiK = ZHI[zhiIndex(tGz.charAt(1))];
-      var tSs = sipsinOf(dayGanIdx, tGanIdx);
-      var tRel = zhiRelation(dayZhi, tZhiK);
-      var tBase = SIPSIN_TODAY[tSs].score; // 1~6
-      var tJitter = Math.round((mulberry32(hashSeed(seedStr + tGz))() - 0.5) * 8);
-      var todayBreakdown = makeBreakdown(45, [
-        { label: '오늘 십성 ' + tSs + ' ' + tBase + '단계 × 8', points: tBase * 8, detail: SIPSIN_TODAY[tSs].text },
-        { label: '일지 ' + dayZhi + ' ↔ 오늘 ' + tZhiK + ' ' + tRel.text.split(' — ')[0], points: tRel.score, detail: tRel.text },
-        { label: '날짜 고정 보정', points: tJitter, detail: '내 입력값과 오늘 일진으로 정해지는 값(±4)' }
-      ], 30, 98);
-      var tScore = todayBreakdown.total;
-      var luckyElem = ELEMS[(ELEMS.indexOf(GAN_ELEM[dayGanIdx]) + 1) % 5];
-      today = {
-        date: todayYmd.year + '.' + pad2(todayYmd.month) + '.' + pad2(todayYmd.day),
-        ganja: GAN[tGanIdx] + tZhiK,
-        ganjaHanja: GAN_HANJA[tGanIdx] + ZHI_HANJA[zhiIndex(tZhiK)],
-        sipsin: tSs,
-        score: tScore,
-        band: band(tScore),
-        text: SIPSIN_TODAY[tSs].text,
-        breakdown: todayBreakdown,
-        zhiText: (tRel.type === 'chung' || tRel.type === 'wonjin')
-          ? '다만 오늘은 일지와 ' + tRel.text.split(' — ')[0] + ' 관계라 감정 기복을 조심하세요.'
-          : (tRel.type === 'yukhap' || tRel.type === 'samhap')
-            ? '일지와 ' + tRel.text.split(' — ')[0] + ' 관계라 사람과의 흐름이 좋아요.'
-            : '일지와 부딪히는 기운 없이 무난하게 흘러가요.',
-        lucky: {
-          color: LUCKY_COLOR[luckyElem],
-          number: (tGanIdx + zhiIndex(tZhiK) + dayGanIdx) % 9 + 1,
-          hour: ZHI[((dayZhiIdx + 6) % 12)] + '시'
-        }
-      };
+      today = buildDayFortune(dayCtx, input.targetDate ? normalizeYmd(input.targetDate) : seoulYmd());
     } catch (e) {
       today = null;
     }
@@ -980,6 +1165,7 @@ const SAJU_SCOPE = Object.assign({}, LunarLib, { KoreanLunarCalendar: KoreanLuna
     sipsinOf: sipsinOf, zhiRelation: zhiRelation,
     seoulYmd: seoulYmd, JIEQI_KO: JIEQI_KO,
     computeSaju: computeSaju, compatibility: compatibility,
+    dayFortune: dayFortune, daySeries: daySeries,
     summaryText: summaryText, toShareParams: toShareParams
   };
 
